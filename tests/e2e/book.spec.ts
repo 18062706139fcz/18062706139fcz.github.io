@@ -123,6 +123,32 @@ test.describe("standalone DeerFlow Book", () => {
     expect(tokenColors.length).toBeGreaterThanOrEqual(4);
   });
 
+  test("renders editorial key points without looking or behaving like links", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/chapter/02");
+
+    const keyPoint = page.locator("mark.book-key-point").first();
+    await expect(keyPoint).toBeVisible();
+    const darkStyle = await keyPoint.evaluate((node) => ({
+      backgroundImage: getComputedStyle(node).backgroundImage,
+      cursor: getComputedStyle(node).cursor,
+    }));
+    expect(darkStyle.backgroundImage).not.toBe("none");
+    expect(darkStyle.cursor).not.toBe("pointer");
+
+    await page.getByRole("button", { name: "切换为浅色模式" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
+    expect((await keyPoint.evaluate((node) => getComputedStyle(node).backgroundImage))).not.toBe(
+      "none",
+    );
+
+    const dimensions = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+  });
+
   test("renders an accessible four-step concept diagram", async ({ page }) => {
     await page.goto("/chapter/05");
 

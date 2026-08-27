@@ -112,6 +112,26 @@ describe("standalone DeerFlow Book content", () => {
     expect(getChapter("99")).toBeUndefined();
   });
 
+  test("marks a restrained set of exact key phrases in every chapter", () => {
+    for (const chapter of chapters) {
+      const highlights = chapter.sections.flatMap((section) => {
+        const phrases =
+          (section as typeof section & { highlights?: string[] }).highlights ?? [];
+        const copy = section.paragraphs.join("\n");
+
+        for (const phrase of phrases) {
+          expect(phrase.trim()).toBe(phrase);
+          expect(phrase.length).toBeGreaterThanOrEqual(8);
+          expect(copy.split(phrase)).toHaveLength(2);
+        }
+        return phrases;
+      });
+
+      expect(highlights.length, `chapter ${chapter.slug}`).toBeGreaterThanOrEqual(1);
+      expect(highlights.length, `chapter ${chapter.slug}`).toBeLessThanOrEqual(3);
+    }
+  });
+
   test("uses a shared example without repeating a generated prose template", () => {
     const bannedPhrases = ["检查你是否真的懂了", "先给答案", "代码卡不是装饰", "一团雾", "魔法般"];
 
