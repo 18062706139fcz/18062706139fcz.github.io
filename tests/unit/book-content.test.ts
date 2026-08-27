@@ -110,11 +110,15 @@ describe("standalone DeerFlow Book content", () => {
     expect(chapterCopy("02")).toContain("stream_subgraphs");
     expect(chapterCopy("02")).toContain("interrupt_before");
     expect(chapterCopy("02")).toContain("当前 start_run 没有把它们接到执行路径");
+    expect(chapterCopy("02")).not.toContain("metadata 留在 Run 管理侧");
+    expect(chapterCopy("02")).toContain("RunnableConfig.metadata");
     expect(chapterCopy("04")).not.toContain("每轮重新计算");
     expect(chapterCopy("04")).toContain("首次会话");
     expect(chapterCopy("08")).not.toContain("StreamBridge 可以是内存或 Redis");
     expect(chapterCopy("08")).not.toContain("服务端会发出明确的 gap 事件");
     expect(chapterCopy("08")).not.toContain("其他 worker 会接管 task");
+    expect(chapterCopy("08")).not.toContain("比较事件 seq 与前端 Last-Event-ID");
+    expect(chapterCopy("08")).toContain("两套独立游标");
     expect(chapterCopy("08")).toContain("Redis");
     expect(chapterCopy("08")).toContain("NotImplementedError");
     expect(chapterCopy("08")).toContain("SQLite Gateway 启动");

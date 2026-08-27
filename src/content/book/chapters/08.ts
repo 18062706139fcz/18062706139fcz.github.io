@@ -144,7 +144,8 @@ if config.type == "redis":
       title: "Last-Event-ID 恢复的是读取位置，不是 Agent task",
       eyebrow: "事件",
       paragraphs: [
-        "RunEventStore 为每个 Run 保存单调递增序号。SSE 客户端收到事件 id 后，下次可携带 Last-Event-ID 继续。没有稳定游标，重连只能猜时间戳，重复与遗漏无法区分。但游标只表示消费者看到哪里，不会创建新的 run_agent，也不会恢复已经死亡的 asyncio task。",
+        "这里存在两套独立游标。RunEventStore 为同一 Thread 的事件分配递增整数 seq，查询时可以再按 run_id 过滤；MemoryStreamBridge 则为每条 Run 的实时事件生成字符串 id，SSE 客户端把它作为 Last-Event-ID 带回。二者来源、范围和格式都不同，不能直接比较。",
+        "Last-Event-ID 只表示这个 SSE 消费者在当前 Bridge 流里看到哪里。没有它，重连只能从当前可用窗口重新读取；有它，也不会创建新的 run_agent，更不会恢复已经死亡的 asyncio task。RunEventStore.seq 服务历史查询，Bridge id 服务实时重连，各自只在自己的通道内去重和翻页。",
         "事件 Store 负责可查询的 list；固定版本实际可用的实时 Bridge 只有 MemoryStreamBridge，负责 publish 和 wait。代码片段显示配置 Redis 会直接抛出 NotImplementedError，因此它还没有解决多 worker 的实时扇出。不能把数据库事件存储与实时 bridge 当成同一个可替换后端。",
         "保留窗口会裁剪旧事件。客户端游标早于 MemoryStreamBridge 最早保留位置时，服务端记录 warning，再从当前最早事件继续；服务端不会发出明确的 gap 事件。客户端应按 id 去重，但仅凭这条流无法精确知道缺失区间，必要时要重新读取 Thread、Run 与可查询事件。",
         "没有新事件时，订阅器会定期得到 heartbeat sentinel；流结束时得到 end sentinel。心跳只证明连接等待逻辑仍在工作，不证明模型节点正在进步。end 只说明该实时流不会再发新事件，RunRecord 是否 success 仍要看终态。",
@@ -174,7 +175,7 @@ if config.type == "redis":
         "遇到页面一直运行中，先查 RunRecord 的状态和 updated_at，再看当前 worker 是否仍持有同一 run_id 的内存记录与 task，最后查终止事件和前端游标。SQLite Gateway 启动时，reconcile_orphaned_inflight_runs 会把没有本地 task 的 pending 或 running 记录自动结算为 error；其他后端与跨 worker 接管仍需部署层处理。",
         "这个函数名里的 recovered 容易误导。它遍历持久层 inflight 记录，跳过当前内存里确有活跃 Run 的项，把其余状态写成 error，并返回被修正的记录。它没有调用 agent.astream、没有从 checkpoint 重新创建 task，也没有迁移执行所有权；这里的 recovery 是从歧义状态恢复为明确错误。",
         "遇到对话丢步骤，查最新 checkpoint 的 channel values 与 checkpoint id，再对照 Run 的输入和事件序列。不要先从聊天渲染猜测，因为 UI 可能只缺一个 replay 片段，底层状态仍完整。",
-        "遇到重复消息，比较事件 seq 与前端 Last-Event-ID。重连会合法地回放尚未消费的事件，消费者必须按 id 去重；若服务端生成了两个不同 seq，再检查是否启动了重复 Run 或重复发布。",
+        "遇到重复消息，要在两条通道内分别查。持久历史用 RunEventStore.seq 判断是否写入了重复事件；实时页面用 Last-Event-ID 和 Bridge 事件 id 判断是否重放。不能把整数 seq 与字符串 Last-Event-ID 直接比较；若各自通道都出现新标识，再检查是否启动了重复 Run 或重复发布。",
         "最终原则是把观察映射到四份事实：Checkpoint 是否正确，Run 管理状态是否正确，RunEventStore 是否留下可查询历史，StreamBridge 交付是否连续。日志用于解释这些事实，不替代它们；当前实现的进程内所有权缺口也必须作为部署约束记录下来。",
       ],
       bullets: [

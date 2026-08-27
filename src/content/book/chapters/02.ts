@@ -131,7 +131,7 @@ async def put(
         "start_run 成功后，多出一条 RunRecord：它把新 run_id 关联到 thread_id，状态进入 pending 或 running，并保存这次运行的配置摘要。RunManager 的内存表里还会关联 task 与 abort_event。流式路由拿到 record 后，才让 sse_consumer 订阅 bridge；因此 SSE 连接追踪的是已经存在的 Run，而不是边读 socket 边临时猜身份。",
         "worker 接手后，run_agent 创建 runtime context、Lead Agent 和 runnable_config，再调用 agent.astream。代码片段中每个 chunk 先检查 abort_event，然后被序列化并发布到 bridge。chunk 的下一位消费者是 SSE；与此同时 journal 和事件存储会记录另一类可查询事实，第 8 章会把两条通道分开。",
         "到了报告生成阶段，图状态可能出现 ToolMessage 和 artifacts，但 RunRecord 不会因此变成整份 ThreadState。RunRecord 只需要保存管理状态和摘要；图的细粒度消息由 checkpoint 体系管理；事件由事件存储或 StreamBridge 管理。不同数据分开，查询“有哪些 Run”才不必加载全部模型上下文。",
-        "再看一次最容易混淆的字段方向。input.messages 会成为 graph_input，config 会形成 RunnableConfig，context 会成为运行时选择，metadata 留在 Run 管理侧，stream_mode 决定 astream 产出的 chunk 类型。它们虽然都在同一个 HTTP body 里，却不会被整包发送给模型；每一部分都有不同消费者。",
+        "再看一次最容易混淆的字段方向。input.messages 会成为 graph_input，config 会形成 RunnableConfig，context 会成为运行时选择；metadata 既保存为 RunRecord 的管理信息，也会由 build_run_config 合并进 RunnableConfig.metadata。stream_mode 则决定 astream 产出的 chunk 类型。它们虽然都在同一个 HTTP body 里，却不会被整包当作消息发送给模型；每一部分都有不同消费者。",
         "把时序写成钟表更直观：零毫秒时 Gateway 收到请求；先完成鉴权和规范化；随后 RunRecord 落入 Store；create_task 只安排协程，事件循环下一次调度才真正进入 run_agent；SSE consumer 则已经可以等待这个 run_id。任何一步失败，都应更新同一 Run 的状态，而不是再造一条看似成功的响应。",
       ],
       snippetId: "02-event-contract",
