@@ -30,6 +30,8 @@ const chapter: BookChapter = {
     "run_agent",
     "Lead Agent",
     "RunnableConfig",
+    "_get_runtime_config",
+    "_resolve_model_name",
     "create_agent",
     "AIMessage",
     "ToolMessage",
@@ -98,33 +100,45 @@ return default_model_name`,
       },
     },
     {
-      id: "03-middleware-order",
+      id: "03-agent-assembly",
       language: "python",
-      label: "lead_agent/agent.py · middleware order",
+      label: "lead_agent/agent.py · create_agent assembly",
       sourceUrl:
         "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
-      code: `middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
-
-# Always inject current date (and optionally memory) as <system-reminder> into the
-# first HumanMessage to keep the system prompt fully static for prefix-cache reuse.
-from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
-
-middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))`,
+      code: `return create_agent(
+    model=create_chat_model(name=model_name, thinking_enabled=thinking_enabled, reasoning_effort=reasoning_effort, app_config=resolved_app_config, attach_tracing=False),
+    tools=final_tools,
+    middleware=_build_middlewares(config, model_name=model_name, agent_name=agent_name, app_config=resolved_app_config, deferred_setup=setup),
+    system_prompt=apply_prompt_template(
+        subagent_enabled=subagent_enabled,
+        max_concurrent_subagents=max_concurrent_subagents,
+        agent_name=agent_name,
+        available_skills=set(agent_config.skills) if agent_config and agent_config.skills is not None else None,
+        app_config=resolved_app_config,
+        deferred_names=setup.deferred_names,
+    ),
+    state_schema=ThreadState,
+)`,
       guide: {
-        question: "日期和长期记忆为什么由 Middleware 追加，而不直接拼进固定系统提示？",
+        question: "DeerFlow 把哪些组件交给 create_agent，模型—工具循环从哪里开始？",
         focus: [
           {
-            needle: "middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)",
-            explanation: "Lead Agent 先构造公共运行链，线程、Sandbox 和工具边界已经在其中确定。",
+            needle: "return create_agent(",
+            explanation:
+              "工厂返回的是一个已经装配好的 Agent 图；真正运行它发生在 worker 随后的 agent.astream 调用。",
           },
           {
-            needle:
-              "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
-            explanation: "动态上下文作为独立组件追加，只负责本次会话会变化的信息注入。",
+            needle: "    tools=final_tools,",
+            explanation: "模型只会看到经过配置、技能策略和延迟发现过滤后的工具集合。",
+          },
+          {
+            needle: "    state_schema=ThreadState,",
+            explanation:
+              "图使用 DeerFlow 扩展的 ThreadState，因此工具结果之外还能保存 Artifact、Sandbox 和委派等运行事实。",
           },
         ],
         conclusion:
-          "固定系统提示保持可缓存，日期和可选记忆由 DynamicContextMiddleware 在运行边界单独加入。",
+          "DeerFlow 负责选好五项输入并交给 create_agent；反复执行“模型判断—工具执行—状态更新”的循环由生成的 Agent 图提供，不是 DeerFlow 另写的一段 while。",
       },
     },
     {
@@ -175,60 +189,64 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
       title: "run_agent 如何装配 Lead Agent",
       eyebrow: "运行配置",
       paragraphs: [
-        "第 2 章停在 run_agent 即将调用图的位置。现在用户消息仍是“读取 sales-notes.pdf，补充调研并生成 sales-review.md”。worker 不会拿一个全局 Agent 单例直接跑，而是根据这条 Run 的配置装配 Lead Agent：选择模型、加载工具、排列中间件，并绑定 ThreadState。",
-        "LangChain 的 create_agent 提供基础循环：模型返回工具调用后执行工具，再把结果交回模型。DeerFlow 在此基础上选择模型、工具、系统提示、中间件和线程状态。",
-        "Lead Agent 由工厂函数根据一次运行的 RunnableConfig 构建。工厂读取 model_name、thinking_enabled、agent_name、plan mode 与 AppConfig，再解析模型、加载自定义 Agent 配置、筛选工具并组装中间件。不同线程可以共享代码，却拥有不同的运行选择。",
-        "这种按运行装配的方式避免把请求级参数写进全局变量。模型选择、思考开关和自定义 Agent 都可能随请求变化；如果它们在进程启动时冻结，多租户服务会发生串扰，测试也难以隔离。稳定的配置对象可以缓存，变化的 context 必须跟着 Run 走。",
-        "_get_runtime_config 同时读取旧的 configurable 与新的 runtime context，并让 context 覆盖同名键。这是兼容层，也是迁移边界：旧客户端还能工作，新代码逐步转向更清楚的 context，不需要一次性改完所有调用方。",
-        "工厂最后调用 create_agent。此前解析出的 model、tools、middleware 顺序和 ThreadState 共同决定本次运行行为。_get_runtime_config 的输入是 RunnableConfig，返回的合并配置会继续用于模型解析、工具筛选和中间件构建。",
+        "第 2 章停在 run_agent 即将启动 Agent 图的位置。任务仍然是“读取 sales-notes.pdf，补充调研并生成 sales-review.md”。接下来不能立刻讨论 read_file，因为 worker 还要先回答一个问题：这一次 Run 究竟使用哪套模型、工具和运行选项？",
+        "DeerFlow 没有把 Lead Agent 当成进程级单例。每次运行都会根据 RunnableConfig 重新装配它。这样，同一套服务代码可以让一个线程开启思考模式、另一个线程选择自定义 Agent，而不必修改全局变量。",
+        "这些请求级选项先经过 _get_runtime_config。它需要同时兼容旧客户端写入的 configurable 和新运行时使用的 context；下面的源码回答的是：两处都出现同一个键时，工厂最终读到哪一个值？",
+        "合并后的 cfg 会继续流向模型解析、工具筛选和中间件构建。代码先复制 configurable，再用 context 更新它，所以新 context 中的同名值优先；只使用旧字段的客户端仍然可以运行。",
+        "这段合并只负责确定本次 Run 的输入，并没有创建模型。下一步，工厂会从 cfg 取出 model_name，并把它与 DeerFlow 的模型配置表对照。",
       ],
       snippetId: "03-runtime-config",
+      snippetAfterParagraph: 3,
     },
     {
-      id: "model-is-a-policy",
-      title: "模型如何发起工具调用",
-      eyebrow: "循环",
+      id: "model-selection",
+      title: "本次 Run 使用哪个模型",
+      eyebrow: "模型选择",
+      paragraphs: [
+        "合并配置中的 model_name 是本次 Run 的首选值。若请求没有指定，工厂会继续查看自定义 Agent 的默认模型；两处都没有时，才使用全局配置中的默认项。",
+        "这里最容易漏掉的是错误输入：如果客户端传入一个不存在的模型名称，DeerFlow 是让整条 Run 失败，还是改用仍然可用的默认模型？_resolve_model_name 的分支给出了答案。",
+        "回退只解决“请求名称无效、但系统仍有默认模型”的情况。如果部署根本没有配置任何模型，工厂仍会直接报错，因为此时不存在可安全替代的目标。",
+        "模型名称确定后，create_chat_model 再处理 provider、思考能力和流式 usage 的差异。后面的 Agent 图只依赖统一的 ChatModel 接口，不需要知道请求最终去了 OpenAI、火山引擎还是本地 vLLM。",
+      ],
+      snippetId: "03-model-resolution",
+      snippetAfterParagraph: 2,
+    },
+    {
+      id: "agent-loop",
+      title: "模型与工具循环从哪里开始",
+      eyebrow: "装配与循环",
       visual: {
         kind: "agent-loop",
         title: "模型与工具怎样形成一轮又一轮",
         caption:
           "模型返回 tool call，工具执行结果以 ToolMessage 写回状态；模型不再请求工具时，循环进入最终回复。",
       },
+      visualAfterSnippet: true,
       paragraphs: [
-        "模型看到用户目标和工具 schema 后，可能返回 AIMessage：文本只说“我先读取资料”，同时带有 read_file 的 tool call，参数指向 sales-notes.pdf。此时报告尚未生成；图根据 tool call 转入工具节点，真正读取文件。",
-        "工具把内容或错误包装成匹配 tool_call_id 的 ToolMessage，再追加到 messages。下一次模型调用会同时看到 HumanMessage、发起调用的 AIMessage 和新 ToolMessage。这时模型才有证据决定搜索哪些公开资料，或先向用户澄清文件问题。",
-        "DeerFlow 允许 config.yaml 配置多个具名模型。一次 Run 可以请求其中一个，自定义 Agent 也能声明默认模型；若都没有指定，就使用列表第一个。名称无效时，系统记录警告并回退默认模型，而不是在已经创建线程后突然报一个难以理解的 provider 错误。",
-        "模型工厂还处理不同 provider 的构造差异、思考能力和流式 usage。Lead Agent 不直接依赖某一家 SDK，只依赖 LangChain ChatModel 接口。这样模型切换发生在配置层，循环、中间件与工具不需要知道请求去了 OpenAI、火山引擎还是本地 vLLM。",
-        "模型名称回退只处理请求了未知名称的情况。如果系统没有任何模型配置，_resolve_model_name 会直接抛出 ValueError。前者可以使用默认模型继续运行，后者必须修复部署配置。",
-        "思考模式也遵循能力声明。请求可以打开 thinking，但模型若不支持，运行时应降级而不是拼接未经验证的私有参数。DeerFlow 把 supports_thinking 等元数据放在模型配置中，让 UI、Agent 与 provider 使用同一事实来源。",
+        "模型对象准备好以后，工厂还会过滤本次可见的工具、生成系统提示、构建中间件链，并指定线程状态类型。至此，执行 read_file 所需的零件都有了，但它们仍需要被组装成一张可运行的图。",
+        "真正的装配点是 lead_agent/agent.py 最后的 create_agent 调用。这里看不到手写的 while 循环；先看 DeerFlow 究竟把什么交给了 create_agent。",
+        "这五项输入分别是 model、tools、middleware、system_prompt 和 state_schema。DeerFlow 决定每项的具体内容，create_agent 则把它们编译成“调用模型—执行工具—更新状态—再次判断”的 Agent 图。worker 随后调用 agent.astream，循环才真正开始。",
+        "回到 sales-notes.pdf：HumanMessage 先进入模型；模型若决定读取文件，就返回带 read_file tool call 的 AIMessage；工具执行后产生配对的 ToolMessage；下一次模型调用同时看到目标、调用和结果，再决定是否搜索资料。",
+        "因此，AIMessage 中出现 tool call 不等于任务已经完成。只有模型在某一轮不再请求工具并给出最终回复，图才离开这条循环；运行时仍要继续做 checkpoint 和事件结算。",
       ],
-      highlights: ["工具把内容或错误包装成匹配 tool_call_id 的 ToolMessage，再追加到 messages。"],
-      snippetId: "03-model-resolution",
-    },
-    {
-      id: "middleware-order",
-      title: "中间件顺序如何影响执行",
-      eyebrow: "控制流",
-      paragraphs: [
-        "Lead Agent 的中间件不是随意列表。ThreadData 必须先提供 thread_id，Uploads 才能解析线程文件；摘要应尽早缩短上下文，图片解析要在澄清判断前完成；工具错误要先转换为 ToolMessage，模型才有机会修正。源码在工厂上方直接写下这些顺序约束。",
-        "每个中间件只处理一个横切问题：Title 生成标题，Memory 排队更新记忆，Todo 管计划状态，LoopDetection 识别重复调用，SafetyFinishReason 处理供应商安全终止，TokenUsage 记录成本。单个模块容易测试，组合顺序则由工厂统一负责。",
-        "自定义中间件可以被注入，但不能假设自己是唯一处理者。它应声明需要的 state 字段，使用 runtime context 获取请求信息，并返回局部状态补丁。若直接改全局对象或依赖某个模糊位置，升级内置链时就会出现隐蔽冲突。",
-        "调试时可以按中间件顺序定位：模型没有看到上传文件，检查 ThreadData 和 Uploads；旧消息没有触发摘要，检查 trigger 与消息预算；工具异常直接终止 Run，检查工具错误处理中间件是否实际包住调用。",
-      ],
-      snippetId: "03-middleware-order",
+      highlights: ["AIMessage 中出现 tool call 不等于任务已经完成。"],
+      snippetId: "03-agent-assembly",
+      snippetAfterParagraph: 2,
     },
     {
       id: "state-is-contract",
-      title: "read_file 前后的消息状态",
+      title: "read_file 前后的状态如何保存",
       eyebrow: "ThreadState",
       paragraphs: [
         "调用前的最小快照是 messages=[HumanMessage(分析 sales-notes.pdf)]。模型决定读文件后，状态变成 HumanMessage + AIMessage(tool_call=read_file)。工具成功后再增加 ToolMessage(content=文件内容或摘要)。下一轮模型读取三条消息，可能继续调用搜索工具，而不是从头猜目标。",
-        "create_agent 绑定 ThreadState，而不是只使用默认 messages。DeerFlow 在线程状态中增加 sandbox、thread_data、todo、artifacts 等字段。模型循环、中间件和工具通过这些字段交换信息，不需要互相保存对象引用。",
-        "状态必须能被 checkpoint 序列化。可以重建的服务对象不应放进去，应该放稳定 id 和简单数据。例如 SandboxState 保存 sandbox_id，真正的 provider 由运行时根据 id 取得；Artifact 保存路径与元数据，而不是打开的文件句柄。",
+        "messages 只记录了模型循环，还不足以描述完整任务。create_agent 因而绑定 DeerFlow 扩展的 ThreadState；下面的类型定义列出了同一条线程还要保存哪些事实。",
+        "源码中的 artifacts 和 delegations 说明了为什么这些数据不能都塞进对话文本：报告文件要交给下载与预览界面，委派记录要供子任务恢复和审计，它们都有自己的合并规则与消费者。",
+        "这些字段还必须能被 checkpoint 序列化。可以重建的服务对象不应放进去，应该放稳定 id 和简单数据。例如 SandboxState 保存 sandbox_id，真正的 provider 由运行时根据 id 取得；Artifact 保存路径与元数据，而不是打开的文件句柄。",
         "只保存可序列化数据后，checkpoint 才能重建图状态。闭包、客户端和锁无法通过 checkpoint 还原，应留在运行时服务中。读取 checkpoint 也不会让新 worker 自动接管旧 task；恢复仍需要入口和所有权逻辑。",
         "状态也需要所有权。Lead Agent 可以更新主线程目标和产出；子 Agent 获得收窄后的任务与必要的 sandbox/thread data，但不会自动取得所有父状态。边界越明确，委派越不容易把无关记忆、权限或巨大上下文带过去。",
       ],
       snippetId: "03-thread-state",
+      snippetAfterParagraph: 2,
     },
     {
       id: "how-the-loop-stops",
@@ -262,7 +280,7 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
       title: "本章小结",
       eyebrow: "自测",
       paragraphs: [
-        "Lead Agent 由运行配置动态装配，模型和工具通过 AIMessage 与 ToolMessage 交换结果，ThreadState 保存可继续计算的数据，运行时负责限制和结算。下一章将说明 Middleware 如何在每一步调用前后介入。",
+        "Lead Agent 由运行配置动态装配，模型和工具通过 AIMessage 与 ToolMessage 交换结果，ThreadState 保存可继续计算的数据，运行时负责限制和结算。下一章将接住 create_agent 的 middleware 输入，说明中间件如何在模型与工具调用前后介入。",
       ],
       bullets: [
         "模型返回 read_file 的 tool call 后，为什么 Run 还没有完成？",

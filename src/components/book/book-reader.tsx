@@ -135,8 +135,16 @@ export function BookReader({
             <ChineseHero chapter={chapter} />
             {chapter.sections.map((section) => {
               const snippet = chapter.snippets.find((item) => item.id === section.snippetId);
-              const leadParagraphs = snippet ? section.paragraphs.slice(0, 2) : section.paragraphs;
-              const followupParagraphs = snippet ? section.paragraphs.slice(2) : [];
+              const snippetAfterParagraph = Math.min(
+                section.snippetAfterParagraph ?? 2,
+                section.paragraphs.length,
+              );
+              const leadParagraphs = snippet
+                ? section.paragraphs.slice(0, snippetAfterParagraph)
+                : section.paragraphs;
+              const followupParagraphs = snippet
+                ? section.paragraphs.slice(snippetAfterParagraph)
+                : [];
               return (
                 <section id={section.id} key={section.id}>
                   {section.eyebrow ? <span className="book-eyebrow">{section.eyebrow}</span> : null}
@@ -150,7 +158,9 @@ export function BookReader({
                       />
                     </p>
                   ))}
-                  {section.visual ? <SectionVisual visual={section.visual} /> : null}
+                  {section.visual && !section.visualAfterSnippet ? (
+                    <SectionVisual visual={section.visual} />
+                  ) : null}
                   {snippet ? (
                     <CodeExcerpt
                       highlightedCode={highlightedSnippets[snippet.id]}
@@ -168,6 +178,9 @@ export function BookReader({
                       />
                     </p>
                   ))}
+                  {section.visual && section.visualAfterSnippet ? (
+                    <SectionVisual visual={section.visual} />
+                  ) : null}
                   {section.bullets ? (
                     <ul>
                       {section.bullets.map((bullet) => (

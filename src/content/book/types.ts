@@ -60,8 +60,10 @@ export type BookSection = {
   highlights?: string[];
   bullets?: string[];
   snippetId?: string;
+  snippetAfterParagraph?: number;
   note?: string;
   visual?: BookSectionVisual;
+  visualAfterSnippet?: boolean;
 };
 
 export type BookChapter = {

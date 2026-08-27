@@ -229,6 +229,35 @@ test.describe("standalone DeerFlow Book", () => {
     expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
   });
 
+  test("connects every chapter three source excerpt to the execution narrative", async ({
+    page,
+  }) => {
+    await page.goto("/chapter/03");
+
+    const runtimeConfig = page.locator("#factory-not-singleton .book-source-reading");
+    await expect(runtimeConfig.locator("xpath=preceding-sibling::*[1]")).toContainText(
+      "_get_runtime_config",
+    );
+    await expect(runtimeConfig.locator("xpath=following-sibling::*[1]")).toContainText(
+      "合并后的 cfg",
+    );
+
+    const modelSelection = page.locator("#model-selection .book-source-reading");
+    await expect(modelSelection.locator("xpath=preceding-sibling::*[1]")).toContainText(
+      "不存在的模型名称",
+    );
+    await expect(modelSelection.locator("xpath=following-sibling::*[1]")).toContainText(
+      "回退只解决",
+    );
+
+    const loop = page.locator("#agent-loop .book-source-reading");
+    await expect(loop).toContainText("create_agent");
+    await expect(loop.locator("xpath=preceding-sibling::*[1]")).toContainText("真正的装配点");
+    await expect(loop.locator("xpath=following-sibling::*[1]")).toContainText("这五项输入");
+
+    await expect(page.getByRole("heading", { name: "中间件顺序如何影响执行" })).toHaveCount(0);
+  });
+
   test("uses readable mixed-language typography", async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem("deerflow-book-theme", "dark");
