@@ -259,6 +259,13 @@ if config.type == "redis":
         "排查时分别回答四个问题：Checkpoint 保存了哪些图状态，RunRecord 由谁持有以及最后状态是什么，RunEventStore 留下了哪些历史，StreamBridge 当前还能重放哪些事件。随后再检查 owner 是否续租、peer 是否完成对账。",
       ],
       snippetId: "08-run-journal",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "四类事实有了名字，还要确认 RunJournal 连接的是哪两层。查看它的构造参数和写入入口，判断 journal 是否自己保存图状态，还是把运行观察归到既有 Thread 与 Run。",
+        takeaway:
+          "RunJournal 同时持有 run_id、thread_id 和 event_store，把运行观察写成可查询事件与统计；它不替代 Checkpoint 或 StreamBridge。两个标识让同一 Thread 的多次执行不会混在一起。",
+      },
     },
     {
       id: "checkpoint-backends",
@@ -266,12 +273,18 @@ if config.type == "redis":
       eyebrow: "持久化后端",
       paragraphs: [
         "崩溃前一刻，Checkpoint 可能已保存‘正在搜索渠道数据’的 messages；RunRecord 最后一次写成 running，并带有即将过期的 lease；RunEventStore 已有前 42 条事件；MemoryStreamBridge 随进程退出消失，而 RedisStreamBridge 仍可能保留带 TTL 的最近窗口。重启后这些结果可以同时成立，不能用一条 running 覆盖其他证据。",
-        "make_checkpointer 是异步上下文管理器，支持 memory、sqlite 和 postgres。没有配置时回退 InMemorySaver，适合本地试用；进程退出后状态消失。SQLite 适合单机持久化；Postgres 适合共享服务和多 worker。",
         "工厂优先兼容旧 checkpointer 配置，再读取统一 database 配置，最后才用内存。迁移期间旧部署可以继续工作，新部署把 checkpoint、Store 与应用数据放到一致后端。优先级写在一个入口中，避免不同模块各自解释配置。",
         "SQLite 的路径准备放到 asyncio.to_thread，Postgres 使用异步连接池并设置 keepalive。持久化不是简单 new 一个 saver；连接建立、schema setup 和退出清理都在应用 lifespan 中完成，避免每个 Run 重复打开数据库。",
         "切换后端前要理解一致性边界。多 worker 不能共享进程内 memory；SQLite 也不适合多个容器并发写同一宿主文件。多 worker 应使用共享 Postgres、开启 run ownership heartbeat，并为实时流选择 Redis。asyncio task 与 abort_event 仍属于 owner 进程，数据库租约负责 fencing，不会把 Python 对象变成共享对象。",
       ],
       snippetId: "08-checkpointer",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "崩溃后还能剩下什么，首先取决于 checkpointer 的生命周期和后端。查看 make_checkpointer，确认 saver 是每条 Run 临时创建，还是由应用 lifespan 统一建立和关闭。",
+        takeaway:
+          "make_checkpointer 通过 asynccontextmanager 把 saver 的初始化与退出清理绑定到应用生命周期。进程内实现会随进程消失；需要跨 Worker 恢复时，必须选择与部署拓扑匹配的持久后端。",
+      },
     },
     {
       id: "events-and-replay",
@@ -287,6 +300,13 @@ if config.type == "redis":
       ],
       highlights: ["Last-Event-ID 只表示这个 SSE 消费者在当前 Bridge 流里看到哪里。"],
       snippetId: "08-event-store",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "两套游标不能互换，需要从接口契约上证明。查看 RunEventStore 的查询与写入字段，确认它的 seq 属于哪一范围，以及是否接受 SSE 的 Last-Event-ID。",
+        takeaway:
+          "RunEventStore 用 thread_id、run_id 与整数 seq 组织持久历史，接口里没有 Bridge 的字符串事件 id。Last-Event-ID 因而只能恢复实时读取位置，不能作为历史 seq，更不能重建 Agent task。",
+      },
     },
     {
       id: "ownership-and-recovery",
@@ -301,6 +321,13 @@ if config.type == "redis":
       ],
       highlights: ["这里的 takeover 是接管‘结算权’，不是从 checkpoint 重新启动 Agent。"],
       snippetId: "08-run-record",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "数据库中的 running 为什么不能证明 task 存活，可以直接从 RunRecord 的字段分类看出来。下面区分哪些字段能持久化，哪些对象只存在于 owner worker 内存。",
+        takeaway:
+          "status、owner_worker_id 和 lease_expires_at 可以写进 RunStore；task、start_lock 与 abort_event 是进程内对象。peer 只能依据租约接管结算权，无法从这条记录取得一个可继续 await 的协程。",
+      },
     },
     {
       id: "debug-from-facts",
@@ -321,6 +348,13 @@ if config.type == "redis":
         "文件不可见：回到 outputs 与 ThreadState.artifacts 的交付链。",
       ],
       snippetId: "08-stream-bridge",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "实时流这一层也必须按部署拓扑选择后端。查看 StreamBridge provider 的配置分支，确认单进程 Memory 与多进程 Redis 分别解决什么问题，以及它们没有保存什么。",
+        takeaway:
+          "provider 在单进程选择 MemoryStreamBridge，在跨进程配置下选择 RedisStreamBridge。两者都只负责短期事件交付与重放，不替代 RunEventStore、Checkpoint 或死亡 task 的业务恢复。",
+      },
       note: "可靠的长时运行不承诺永不失败；它承诺失败后仍能判断发生了什么，并安全地走到终态。",
     },
     {

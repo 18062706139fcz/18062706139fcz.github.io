@@ -292,13 +292,19 @@ def from_config(
       },
       paragraphs: [
         "假设用户新开 Thread，只说‘按我的惯用格式再做一份销售复盘’。DeerFlow 在 Agent 入口由 DynamicContextMiddleware 获取有效 user_id 和 agent_name，调用 _get_memory_context，后者再通过当前 MemoryManager 取回适合注入的文本。",
-        "源码把 injection_enabled 当成独立开关。memory.enabled 解决后端是否工作，injection_enabled 解决召回内容是否进入模型；关闭注入可以继续保留存储，却让本轮不自动携带记忆。调试时两个开关必须分别看。",
         "召回内容不会获得 System 权限。当前实现把框架提供的日期和用户可影响的 Memory 分开：日期留在 SystemMessage，记忆以隐藏的用户层内容进入消息列，避免不可信记忆成为系统规则。",
         "MemoryManager 的 get_context 是后端无关契约。DeerMem 可以从本地结构化事实和检索索引中格式化内容；OpenViking 可以用固定 injection query 查询远程记忆并限制 top_k、score 和最大字符数。Lead Agent 不需要知道后端内部存的是 JSON、Markdown 还是 OpenViking Session。",
         "自动召回使用固定 query，适合带回总体相关的用户和项目背景，不等同于模型针对当前问题自由搜索记忆。需要模型明确选择查询条件时，应评估 tool mode 或 OpenViking MCP。",
         "读失败也有策略。OpenViking 的 read: fail_open 会记录警告并返回空记忆，让销售报告继续生成；read: raise 则把故障抛回 DeerFlow。前者提高可用性，却可能产生‘回答成功但忘了偏好’的静默降级；后者强调一致性，却会让记忆服务故障阻断任务。",
       ],
       snippetId: "06-recall",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "后端里存有记忆，不代表本轮一定注入。查看 _get_memory_context 的早退条件，可以分清 memory.enabled 与 injection_enabled 各自控制存储能力还是模型可见性。",
+        takeaway:
+          "源码把 injection_enabled 作为独立门槛：后端可以继续工作和保存数据，但关闭注入后 get_context 不会把结果加入本轮消息。排查召回缺失时必须分别检查两个开关。",
+      },
     },
     {
       id: "write-path",
@@ -306,7 +312,6 @@ def from_config(
       eyebrow: "捕获",
       paragraphs: [
         "当本轮 Agent 真正结束，MemoryMiddleware 的 after_agent 或 aafter_agent 读取 thread_id、messages、user_id 与 trace_id，然后把原始消息交给 MemoryManager.add/aadd。它本身不在这里把每句话改写成事实，也不承诺同步落盘。",
-        "过滤属于后端。源码注释明确说后端负责筛选用户输入与最终 AI 回复、校验消息、识别纠正或强化，再排队或提交。这样 DeerMem 能运行自己的事实抽取与去重，OpenViking 能用官方 adapter 捕获消息并 commit，同一个 Middleware 不必假装所有记忆系统结构相同。",
         "例如“用户负责华东区渠道”或“报告必须分开事实与推测”可能适合长期保存；“把文件写到 sales-review.md”只属于本次任务；工具返回的大段网页也不应原样进入用户记忆。后端过滤和提取规则直接影响记忆质量。",
         "同步路径调用 add，异步图调用 aadd。网络型后端必须在异步边界避免阻塞事件循环；OpenViking 当前把同步 SDK 工作放到线程中。否则一次慢远程写入会拖住 Gateway、SSE 心跳和其他用户请求。",
         "MemoryMiddleware 发生在 Agent 结束后，所以最终回答已生成不代表写入成功。若配置 write: log_and_drop，OpenViking 写失败只记日志，不会把已经完成的 sales-review.md 改成 Run 失败。用户得到报告，但下一条 Thread 可能召回不到本轮新事实。",
@@ -314,6 +319,13 @@ def from_config(
       ],
       highlights: ["回答成功和记忆写入成功是两个状态。"],
       snippetId: "06-capture",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "after_agent 已经拿到整轮消息，接下来要确认筛选发生在哪一层。下面的 capture 代码是否在 Middleware 中挑选事实，还是把原始 messages 原样交给 MemoryManager？",
+        takeaway:
+          "代码只收集身份和原始 messages，并调用 manager.add/aadd。用户轮次筛选、最终回复识别、纠正检测、去重与持久化都留给后端，因此 DeerMem 和 OpenViking 可以采用不同流程。",
+      },
     },
     {
       id: "pre-compaction-path",
@@ -321,12 +333,18 @@ def from_config(
       eyebrow: "压缩前捕获",
       paragraphs: [
         "长 Thread 即将摘要时，较旧 messages 会被压成更短表示。假设最早的 sales-notes.pdf 讨论中包含用户纠正：‘把续费下降与新客下降分开，别合并成销售下滑。’如果记忆队列还没处理这段原文，普通摘要可能只留下‘分析销售下滑’，纠正细节就丢了。",
-        "summarization hook 会把 messages_to_summarize 交给 manager.add_nowait。这个接口表示消息即将退出活跃上下文，后端应跳过普通去抖等待，或使用其最快可接受方式提交。",
         "hook 只做 enabled、thread_id 和 user_id 边界，过滤与事实判断仍由后端负责。这保持三条写路径行为一致：正常完成、异步完成与压缩前捕获都不会在 Middleware 层各写一套记忆抽取规则。",
         "OpenViking 对 add_nowait 使用同一 capture/commit 路径，因为它对接受的 capture 都提交；DeerMem 则可以把它当成更急的队列任务。统一接口不保证内部过程相同，只保证调用方能表达‘这批消息即将被压缩’这个意图。",
         "压缩前捕获也不等于写入绝不丢失。进程突然崩溃、远程服务不可达或 log_and_drop 策略仍可能造成损失。它减少正常摘要流程中的竞争窗口，不是事务日志。若错误记忆不可接受，还要设计确认、撤销、版本与审计。",
       ],
       snippetId: "06-pre-compaction",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "普通完成写入可能还在去抖窗口里，摘要却马上要替换原文。查看 summarization hook，可以确认它如何表达“这批 messages 即将离开活跃上下文”的紧迫性。",
+        takeaway:
+          "hook 把 messages_to_summarize 交给 manager.add_nowait，而不是走普通等待路径。它缩短压缩前的竞争窗口，但仍由后端判断事实并完成提交，因此不是事务性持久化保证。",
+      },
     },
     {
       id: "openviking-versus-deermem",
@@ -334,7 +352,6 @@ def from_config(
       eyebrow: "方案选择",
       paragraphs: [
         "DeerMem 仍是 DeerFlow 默认长期记忆后端。它面向 DeerFlow 自己的结构化事实、用户级摘要、Agent 级事实、检索和管理操作。OpenViking 是可选远程后端，通过维护中的 langchain-openviking adapter 连接独立服务，不需要在 DeerFlow 内复制一套 OpenViking HTTP 协议。",
-        "OpenViking 自动后端当前只接受 memory.mode: middleware。from_config 会拒绝 tool mode，并提示显式模型工具使用 OpenViking MCP。manager 标记 supports_search 不表示自动集成可以切换成 DeerFlow 的通用 memory tools 模式。",
         "一个 DeerFlow Thread 会稳定映射到一个 OpenViking Session。每次 commit 在同一 Session 内创建归档，而不是每轮新建 Session。用户身份由普通 USER API key 决定，peer 再分隔默认或具名 Agent 的记忆范围；owner_user_id 用来把这把 key 绑定到一个 DeerFlow 用户。",
         "当前集成要求一把 USER key 对应一个 DeerFlow 用户。正常记忆流量不应使用 root key，也不能把任意 account/user header 当作可信身份。第一版自动适配器不负责多用户凭据供应。",
         "OpenViking 自动后端不实现 DeerMem 的 fact CRUD、import/export 或 Settings 记忆文档视图。后端抽象只保证核心 add/get_context 契约，不保证可选管理功能一致。",
@@ -342,6 +359,13 @@ def from_config(
       ],
       highlights: ["OpenViking 自动后端当前只接受 memory.mode: middleware。"],
       snippetId: "06-openviking-boundary",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "OpenViking 同时出现在自动 Memory 和 MCP 两条集成路径中，最容易被误写成可互换模式。查看 manager.from_config 的校验，确认自动后端是否接受 tool mode。",
+        takeaway:
+          "OpenViking 自动后端当前只接受 memory.mode: middleware。源码明确拒绝 tool mode，并把显式工具使用指向 OpenViking MCP；supports_search 不能把被动召回路径变成通用 memory tools。",
+      },
     },
     {
       id: "openviking-config-and-failure",
@@ -356,6 +380,13 @@ def from_config(
         "如果业务要求每一条纠正都绝不丢，当前 log_and_drop 与无 durable outbox 的方案不够。应选择 write: raise 评估可用性代价，或在外部增加可靠队列与幂等确认。官方文档已经把这个限制写明，书也必须把它放在主线，而不是藏在部署附录。",
       ],
       snippetId: "06-openviking-config",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "这个故障场景最终由配置决定是降级还是阻断。官方最小配置同时给出 mode、身份凭据、read/write failure policy 和召回预算；下面逐项确认这些可靠性边界。",
+        takeaway:
+          "配置把自动集成固定在 middleware mode，并显式声明 USER key、owner_user_id、fail_open 与 log_and_drop 等策略。它能完成边界校验，却没有承诺远程健康、可靠投递或每次召回必然命中。",
+      },
       note: "自动记忆后端负责被动召回与捕获；OpenViking MCP 负责模型显式调用。名字相同，集成面不同。",
     },
     {

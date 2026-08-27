@@ -202,6 +202,13 @@ async def put(
         "HTTP 200 只表示运行已创建，不表示任务完成。",
       ],
       snippetId: "02-create-run",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "提交内容已经明确，下一步要区分“请求受理”和“任务完成”。create_run 路由的返回路径能直接回答：POST /runs 等待的是 sales-review.md，还是只等待 start_run 建立运行记录？",
+        takeaway:
+          "路由调用 start_run 后立即把 RunRecord 转成响应，没有等待 Agent 最终消息或 Artifact。HTTP 200 因而只证明后台 Run 已创建，页面仍需用 run_id 继续观察执行。",
+      },
     },
     {
       id: "normalize-and-register",
@@ -215,6 +222,13 @@ async def put(
         "入口还会检查线程是否存在以及调用者是否拥有权限。sales-notes.pdf 的上传空间、线程状态和后续 Artifact 都依赖同一个用户与 thread_id，因此权限检查必须早于 Agent 执行。",
       ],
       snippetId: "02-stream-endpoint",
+      snippetAfterParagraph: 5,
+      sourceBridge: {
+        setup:
+          "请求完成校验后，流式接口并不会进入另一套模型逻辑。查看 stream_run 的最后几行，可以确认 StreamingResponse 与普通 POST 是否共享同一个 start_run。",
+        takeaway:
+          "源码先取得 record，再把它交给 sse_consumer；SSE consumer 只订阅 Bridge 中属于这条 Run 的事件。流式与非流式接口改变的是观察方式，不是执行对象。",
+      },
     },
     {
       id: "run-before-task",
@@ -227,6 +241,13 @@ async def put(
         "RunRecord 与 task 仍然是两类对象。task 和 abort_event 属于 owner 进程；持久记录保存 owner_worker_id 和 lease_expires_at。数据库显示 running 时还要检查租约是否续期。peer 可以接管过期记录的结算权并将其标为 error，但不会从 checkpoint 自动续跑。",
       ],
       snippetId: "02-agent-stream",
+      snippetAfterParagraph: 4,
+      sourceBridge: {
+        setup:
+          "RunRecord 与本地 task 的边界建立后，才能看 worker 如何执行它。下面这段 graph stream 循环回答三个连续问题：chunk 从哪来、何时检查取消、又怎样送到前端。",
+        takeaway:
+          "worker 逐个消费 agent.astream 的 chunk，在迭代边界检查 abort_event，再按 run_id 发布到 StreamBridge。也就是说，Agent 图产生结果，worker 管取消与转发，SSE 连接只负责消费。",
+      },
     },
     {
       id: "state-snapshot",
@@ -241,6 +262,13 @@ async def put(
         "实际顺序是：Gateway 接收请求，完成鉴权和参数整理，保存 RunRecord，再调用 create_task 安排 run_agent。协程在事件循环后续调度中开始执行，SSE consumer 此时已经可以按 run_id 等待事件。后续错误都应结算到这条 Run。",
       ],
       snippetId: "02-event-contract",
+      snippetAfterParagraph: 6,
+      sourceBridge: {
+        setup:
+          "实时 chunk 送出后，还需要一份可查询的历史。RunEventStore.put 的参数可以验证持久事件靠什么同时归属到持续 Thread 和本次 Run，而不是混进一条公共日志。",
+        takeaway:
+          "事件写入同时要求 thread_id 与 run_id，并由存储层分配 seq。前者支持按会话回看，后者区分同一 Thread 的多次执行；这也解释了事件历史为什么不能由 SSE 连接本身代替。",
+      },
     },
     {
       id: "three-consumption-modes",

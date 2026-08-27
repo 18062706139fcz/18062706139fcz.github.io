@@ -18,6 +18,13 @@ function chapterCopy(slug: string) {
       section.title,
       section.eyebrow ?? "",
       ...section.paragraphs,
+      ...Object.values(
+        (
+          section as typeof section & {
+            sourceBridge?: { setup: string; takeaway: string };
+          }
+        ).sourceBridge ?? {},
+      ),
       ...(section.bullets ?? []),
       section.note ?? "",
     ]),
@@ -116,12 +123,15 @@ describe("standalone DeerFlow Book content", () => {
     for (const chapter of chapters) {
       const highlights = chapter.sections.flatMap((section) => {
         const phrases = (section as typeof section & { highlights?: string[] }).highlights ?? [];
-        const copy = section.paragraphs.join("\n");
+        const copy = [
+          ...section.paragraphs,
+          ...(section.sourceBridge ? Object.values(section.sourceBridge) : []),
+        ].join("\n");
 
         for (const phrase of phrases) {
           expect(phrase.trim()).toBe(phrase);
           expect(phrase.length).toBeGreaterThanOrEqual(8);
-          expect(copy.split(phrase)).toHaveLength(2);
+          expect(copy.split(phrase), `${chapter.slug}:${section.id}:${phrase}`).toHaveLength(2);
         }
         return phrases;
       });
@@ -160,11 +170,63 @@ describe("standalone DeerFlow Book content", () => {
     }
   });
 
+  test("wraps all 45 source excerpts in explicit narrative bridges", () => {
+    const sourceSections = chapters.flatMap((chapter) =>
+      chapter.sections.filter((section) => section.snippetId),
+    );
+
+    expect(sourceSections).toHaveLength(45);
+    for (const section of sourceSections) {
+      const sourceSection = section as typeof section & {
+        snippetAfterParagraph?: number;
+        sourceBridge?: { setup: string; takeaway: string };
+      };
+
+      expect(sourceSection.snippetAfterParagraph, section.id).toBeGreaterThanOrEqual(0);
+      expect(sourceSection.snippetAfterParagraph, section.id).toBeLessThanOrEqual(
+        section.paragraphs.length,
+      );
+      expect(sourceSection.sourceBridge?.setup.length, section.id).toBeGreaterThanOrEqual(24);
+      expect(sourceSection.sourceBridge?.takeaway.length, section.id).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  test("grounds every source takeaway in a visible code fact", () => {
+    const bridges: string[] = [];
+    const ungrounded: string[] = [];
+
+    for (const chapter of chapters) {
+      for (const section of chapter.sections) {
+        if (!section.snippetId) continue;
+
+        const snippet = chapter.snippets.find((candidate) => candidate.id === section.snippetId);
+        expect(snippet, `${chapter.slug}:${section.id}`).toBeDefined();
+
+        const visibleIdentifiers = new Set(
+          snippet?.code.match(/\b[A-Za-z_][A-Za-z0-9_]{3,}\b/g) ?? [],
+        );
+        const groundedIdentifiers = [...visibleIdentifiers].filter((identifier) =>
+          section.sourceBridge.takeaway.includes(identifier),
+        );
+
+        if (groundedIdentifiers.length === 0) ungrounded.push(`${chapter.slug}:${section.id}`);
+        bridges.push(section.sourceBridge.setup, section.sourceBridge.takeaway);
+      }
+    }
+
+    expect(ungrounded, "takeaways without a visible code identifier").toEqual([]);
+    expect(new Set(bridges).size).toBe(bridges.length);
+  });
+
   test("declares exact inline-code terms for every chapter", () => {
     for (const chapter of chapters) {
       const terms = (chapter as typeof chapter & { proseTerms?: string[] }).proseTerms ?? [];
       const copy = chapter.sections
-        .flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])])
+        .flatMap((section) => [
+          ...section.paragraphs,
+          ...(section.sourceBridge ? Object.values(section.sourceBridge) : []),
+          ...(section.bullets ?? []),
+        ])
         .join("\n");
 
       expect(terms.length, chapter.slug).toBeGreaterThanOrEqual(8);

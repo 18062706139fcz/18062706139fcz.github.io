@@ -254,6 +254,13 @@ middlewares.append(ClarificationMiddleware())`,
       ],
       highlights: ["列表顺序会改变行为。", "after_model 则按注册顺序的逆序执行。"],
       snippetId: "04-runtime-layers",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "Hook 名称说明了可介入的位置，但还没有说明整条链怎样分层。下面的 runtime layers 源码把公共 Middleware 拆成外层输入清洗与线程级准备；先确认这两层各自包住什么。",
+        takeaway:
+          "代码先让外层组件处理输入、预算和工具结果，再让 thread-scoped 组件准备目录、上传与 Sandbox。这个分组固定了依赖方向，因此中间件不能只按类名随意排成一列。",
+      },
     },
     {
       id: "five-groups-one-run",
@@ -268,6 +275,13 @@ middlewares.append(ClarificationMiddleware())`,
         "基础链和 Lead 专属链分两段装配。DynamicContext 追加在公共 runtime middlewares 之后，只负责自己的 Context 注入；上传、Sandbox 和工具绑定由其他组件处理。最终行为由整条链的组合顺序决定。",
       ],
       snippetId: "04-context-assembly",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "前两组职责最终要落到一条实际装配链。查看 Lead Agent 的 context middleware assembly，可以确定 DynamicContext 位于哪些公共组件之后，以及它是否顺便承担上传或 Sandbox 工作。",
+        takeaway:
+          "源码先取得公共 runtime middlewares，再单独追加 DynamicContextMiddleware。它只补充本次会话的日期与记忆上下文；线程目录、上传和 Sandbox 已由前面的组件准备。",
+      },
     },
     {
       id: "tool-call-state-snapshot",
@@ -281,6 +295,13 @@ middlewares.append(ClarificationMiddleware())`,
         "一次工具调用完成后，messages 通常多出 ToolMessage；但旁边还可能更新 tool progress、receipt、artifact 或审计记录。模型下一轮主要消费 ToolMessage，页面和运维系统消费旁路状态。只盯聊天气泡，会漏掉系统真正用来判断可靠性的证据。",
       ],
       snippetId: "04-tool-order",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "这条 write_file 调用能否正确显示“进行中”和“失败”，取决于 Wrapper 的嵌套方向。下面的列表与注释可以验证 ToolProgress 为什么必须位于 ToolErrorHandling 的外层。",
+        takeaway:
+          "列表中靠前的 Wrapper 位于外层，所以 ToolProgressMiddleware 先标记开始，内层 ToolErrorHandlingMiddleware 再把异常标准化，最后控制权回到进度层更新终态。调换二者会让进度层直接看到原始异常。",
+      },
     },
     {
       id: "conditional-and-extensible",
@@ -294,6 +315,13 @@ middlewares.append(ClarificationMiddleware())`,
         "因此，分析一次 Run 的行为需要同时查看基础 Agent 循环和本次实际装配的 Middleware。只查看 Lead Agent Prompt 无法解释工具拒绝、预算、终态和记忆写入。",
       ],
       snippetId: "04-memory-condition",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "Memory 正好说明“配置启用”不等于“总会追加同一个中间件”。下面的条件分支要确认：tool mode 与 middleware mode 分别通过什么路径提供记忆能力。",
+        takeaway:
+          "代码只在 middleware mode，或后端明确要求 passive writes 时追加 MemoryMiddleware；普通 tool mode 把读写决定交给模型显式调用的记忆工具。两种模式不能同时按同一方式被动写入。",
+      },
     },
     {
       id: "reverse-after-model-failure",
@@ -301,12 +329,18 @@ middlewares.append(ClarificationMiddleware())`,
       eyebrow: "故障排查",
       paragraphs: [
         "假设 provider 因安全策略结束响应，但返回对象里仍残留一个 tool call。正确行为是先由 SafetyFinishReasonMiddleware 清掉不应执行的调用，再让 TerminalResponse 和其他统计组件看到清理后的消息。如果统计先把残留调用当成正常动作，页面会显示一个永远等不到结果的工具；更糟时路由还可能尝试执行它。",
-        "源码故意把 Safety 注册在 TerminalResponse 与 configured middlewares 后面，因为 after_model 会逆序派发：列表越靠后，after_model 越早执行。‘后注册’在这里恰好是‘先清理’。ClarificationMiddleware 必须最后，也是为了让澄清中断在预期位置拦截，而不被普通结束逻辑误判。",
         "出现模型消息存在、工具没有执行、UI 一直显示进行中时，应依次比较原始 AIMessage、各个 after_model 返回的状态补丁和最终路由结果。这样可以确认哪个 Hook 没有按预期删除或修改字段。",
         "另一个常见故障是异常被内层转成 ToolMessage 后，外层又把 status 当 success。解决它需要统一元数据契约，而不是在每个页面猜文本是否包含 Error。Middleware 的价值不仅是拆模块，也是在模块接缝上固定可机器判断的输入输出。",
         "当 sales-review.md 没生成时，可以按四层查：线程和 Sandbox 是否准备好；模型是否真的发出 write_file；工具门卫在哪一层拒绝或异常；最终 Run 是否因澄清、安全或预算进入另一种终态。这样即使读者记不住类名，也能定位负责边界。",
       ],
       snippetId: "04-terminal-tail",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "要判断残留 tool call 会先被谁处理，不能只看列表从上到下的顺序。查看 terminal tail 的注册代码，重点确认 Safety、TerminalResponse 与 Clarification 在列表中的相对位置。",
+        takeaway:
+          "源码把 Safety 注册在 TerminalResponse 与 configured middlewares 后面，因为 after_model 逆序派发：列表越靠后反而越早执行。Clarification 固定在尾部，也让澄清中断先于普通结束逻辑取得控制权。",
+      },
       note: "注册顺序不是执行顺序的同义词。先看 hook 类型，再判断正序、逆序或 wrapper 嵌套。",
     },
     {

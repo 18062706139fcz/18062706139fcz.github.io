@@ -135,10 +135,9 @@ export function BookReader({
             <ChineseHero chapter={chapter} />
             {chapter.sections.map((section) => {
               const snippet = chapter.snippets.find((item) => item.id === section.snippetId);
-              const snippetAfterParagraph = Math.min(
-                section.snippetAfterParagraph ?? 2,
-                section.paragraphs.length,
-              );
+              const snippetAfterParagraph = section.snippetId
+                ? Math.min(section.snippetAfterParagraph, section.paragraphs.length)
+                : section.paragraphs.length;
               const leadParagraphs = snippet
                 ? section.paragraphs.slice(0, snippetAfterParagraph)
                 : section.paragraphs;
@@ -161,6 +160,15 @@ export function BookReader({
                   {section.visual && !section.visualAfterSnippet ? (
                     <SectionVisual visual={section.visual} />
                   ) : null}
+                  {snippet && section.sourceBridge ? (
+                    <p data-source-bridge="setup">
+                      <RichText
+                        highlights={section.highlights}
+                        terms={chapter.proseTerms}
+                        text={section.sourceBridge.setup}
+                      />
+                    </p>
+                  ) : null}
                   {snippet ? (
                     <CodeExcerpt
                       highlightedCode={highlightedSnippets[snippet.id]}
@@ -168,6 +176,15 @@ export function BookReader({
                       onPin={() => togglePinned(snippet.id)}
                       snippet={snippet}
                     />
+                  ) : null}
+                  {snippet && section.sourceBridge ? (
+                    <p data-source-bridge="takeaway">
+                      <RichText
+                        highlights={section.highlights}
+                        terms={chapter.proseTerms}
+                        text={section.sourceBridge.takeaway}
+                      />
+                    </p>
                   ) : null}
                   {followupParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-followup-${paragraphIndex}`}>

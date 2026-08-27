@@ -221,6 +221,13 @@ class RunContext:
       ],
       highlights: ["模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。"],
       snippetId: "01-sdk-factory",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "教学命令只是入口记号，真正决定 DeerFlow 能做什么的是 Agent 工厂。先看 create_deerflow_agent 的参数：它究竟只接收模型，还是同时接收运行任务所需的工程依赖？",
+        takeaway:
+          "函数签名把 provider、checkpointer、store、middlewares 和 runtime features 一并交给工厂，返回的是已装配的 Agent 图，而不是一段模型文字。这正是教学命令随后会进入 Run 与 Harness 主链的原因。",
+      },
       note: "模型选择动作，Harness 负责执行、记录、约束和交付。",
     },
     {
@@ -234,6 +241,13 @@ class RunContext:
         "如果任务只是计算一个已知表格中的同比变化，普通函数或一次模型调用通常足够。任务需要多次读取、搜索、判断和文件交付时，Run 状态、事件与工具边界才有实际价值。",
       ],
       snippetId: "01-agent-factory",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "“组装进循环”还不够具体：模型本轮能看见哪些工具，必须由运行配置决定。下面沿 Lead Agent 工厂检查工具集合如何从全量列表变成本次 Run 的 final_tools。",
+        takeaway:
+          "源码先按 enabled_tools 和 Agent 配置筛选工具，再把动态发现结果合入 final_tools。由此可见，工具循环的动作空间不是写死的；同一个模型在不同 Run 中可能获得不同能力边界。",
+      },
     },
     {
       id: "three-visible-objects",
@@ -247,6 +261,13 @@ class RunContext:
       ],
       highlights: ["磁盘文件是执行事实，Artifact 是交付事实"],
       snippetId: "01-run-request",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "Thread、Run 与 Artifact 分开之后，还要确认入口到底创建哪一个对象。查看 RunCreateRequest，可以直接判断 Gateway 收到的是一条聊天消息，还是包含执行选择的完整运行请求。",
+        takeaway:
+          "类型定义把 assistant_id、input、config、context 与 metadata 分开承载。Gateway 因而先据此建立 Run；input 中的消息只是图输入的一部分，模型调用要等 worker 接手后才发生。",
+      },
     },
     {
       id: "state-snapshot",
@@ -259,6 +280,13 @@ class RunContext:
         "判断一份数据属于哪一层，可以检查三个问题：由谁写入、保存多久、由谁读取。RunContext 供执行代码使用，ThreadState 供图节点使用，消息供模型使用，RunRecord 供管理接口使用。",
       ],
       snippetId: "01-run-context",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "这些状态名称容易混在一起。要确定 RunContext 属于哪一层，最直接的方法是看它实际保存的字段：是 messages 与 artifacts，还是执行代码要使用的存储和配置对象？",
+        takeaway:
+          "RunContext 聚合 checkpointer、事件存储、线程存储和 app_config，说明它是 run_agent 的基础设施容器。它不会发给模型，也不替代 ThreadState 或用于查询状态的 RunRecord。",
+      },
     },
     {
       id: "failure-scene",

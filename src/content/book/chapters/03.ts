@@ -191,12 +191,16 @@ return default_model_name`,
       paragraphs: [
         "第 2 章停在 run_agent 即将启动 Agent 图的位置。任务仍然是“读取 sales-notes.pdf，补充调研并生成 sales-review.md”。接下来不能立刻讨论 read_file，因为 worker 还要先回答一个问题：这一次 Run 究竟使用哪套模型、工具和运行选项？",
         "DeerFlow 没有把 Lead Agent 当成进程级单例。每次运行都会根据 RunnableConfig 重新装配它。这样，同一套服务代码可以让一个线程开启思考模式、另一个线程选择自定义 Agent，而不必修改全局变量。",
-        "这些请求级选项先经过 _get_runtime_config。它需要同时兼容旧客户端写入的 configurable 和新运行时使用的 context；下面的源码回答的是：两处都出现同一个键时，工厂最终读到哪一个值？",
-        "合并后的 cfg 会继续流向模型解析、工具筛选和中间件构建。代码先复制 configurable，再用 context 更新它，所以新 context 中的同名值优先；只使用旧字段的客户端仍然可以运行。",
         "这段合并只负责确定本次 Run 的输入，并没有创建模型。下一步，工厂会从 cfg 取出 model_name，并把它与 DeerFlow 的模型配置表对照。",
       ],
       snippetId: "03-runtime-config",
-      snippetAfterParagraph: 3,
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "这些请求级选项先经过 _get_runtime_config。它需要同时兼容旧客户端写入的 configurable 和新运行时使用的 context；下面的源码回答的是：两处都出现同一个键时，工厂最终读到哪一个值？",
+        takeaway:
+          "合并后的 cfg 会继续流向模型解析、工具筛选和中间件构建。代码先复制 configurable，再用 context 更新它，所以新 context 中的同名值优先；只使用旧字段的客户端仍然可以运行。",
+      },
     },
     {
       id: "model-selection",
@@ -204,12 +208,16 @@ return default_model_name`,
       eyebrow: "模型选择",
       paragraphs: [
         "合并配置中的 model_name 是本次 Run 的首选值。若请求没有指定，工厂会继续查看自定义 Agent 的默认模型；两处都没有时，才使用全局配置中的默认项。",
-        "这里最容易漏掉的是错误输入：如果客户端传入一个不存在的模型名称，DeerFlow 是让整条 Run 失败，还是改用仍然可用的默认模型？_resolve_model_name 的分支给出了答案。",
-        "回退只解决“请求名称无效、但系统仍有默认模型”的情况。如果部署根本没有配置任何模型，工厂仍会直接报错，因为此时不存在可安全替代的目标。",
         "模型名称确定后，create_chat_model 再处理 provider、思考能力和流式 usage 的差异。后面的 Agent 图只依赖统一的 ChatModel 接口，不需要知道请求最终去了 OpenAI、火山引擎还是本地 vLLM。",
       ],
       snippetId: "03-model-resolution",
-      snippetAfterParagraph: 2,
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "这里最容易漏掉的是错误输入：如果客户端传入一个不存在的模型名称，DeerFlow 是让整条 Run 失败，还是改用仍然可用的默认模型？_resolve_model_name 的分支给出了答案。",
+        takeaway:
+          "requested_model_name 只有能从配置中解析时才会直接返回，否则代码落到 default_model_name。这个回退只处理“请求名称无效但默认模型可用”；部署根本没有默认模型时，工厂仍应报错。",
+      },
     },
     {
       id: "agent-loop",
@@ -224,14 +232,18 @@ return default_model_name`,
       visualAfterSnippet: true,
       paragraphs: [
         "模型对象准备好以后，工厂还会过滤本次可见的工具、生成系统提示、构建中间件链，并指定线程状态类型。至此，执行 read_file 所需的零件都有了，但它们仍需要被组装成一张可运行的图。",
-        "真正的装配点是 lead_agent/agent.py 最后的 create_agent 调用。这里看不到手写的 while 循环；先看 DeerFlow 究竟把什么交给了 create_agent。",
-        "这五项输入分别是 model、tools、middleware、system_prompt 和 state_schema。DeerFlow 决定每项的具体内容，create_agent 则把它们编译成“调用模型—执行工具—更新状态—再次判断”的 Agent 图。worker 随后调用 agent.astream，循环才真正开始。",
         "回到 sales-notes.pdf：HumanMessage 先进入模型；模型若决定读取文件，就返回带 read_file tool call 的 AIMessage；工具执行后产生配对的 ToolMessage；下一次模型调用同时看到目标、调用和结果，再决定是否搜索资料。",
         "因此，AIMessage 中出现 tool call 不等于任务已经完成。只有模型在某一轮不再请求工具并给出最终回复，图才离开这条循环；运行时仍要继续做 checkpoint 和事件结算。",
       ],
       highlights: ["AIMessage 中出现 tool call 不等于任务已经完成。"],
       snippetId: "03-agent-assembly",
-      snippetAfterParagraph: 2,
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "真正的装配点是 lead_agent/agent.py 最后的 create_agent 调用。这里看不到手写的 while 循环；先看 DeerFlow 究竟把什么交给了 create_agent。",
+        takeaway:
+          "这五项输入分别是 model、tools、middleware、system_prompt 和 state_schema。DeerFlow 决定每项的具体内容，create_agent 则把它们编译成“调用模型—执行工具—更新状态—再次判断”的 Agent 图。worker 随后调用 agent.astream，循环才真正开始。",
+      },
     },
     {
       id: "state-is-contract",
@@ -239,14 +251,18 @@ return default_model_name`,
       eyebrow: "ThreadState",
       paragraphs: [
         "调用前的最小快照是 messages=[HumanMessage(分析 sales-notes.pdf)]。模型决定读文件后，状态变成 HumanMessage + AIMessage(tool_call=read_file)。工具成功后再增加 ToolMessage(content=文件内容或摘要)。下一轮模型读取三条消息，可能继续调用搜索工具，而不是从头猜目标。",
-        "messages 只记录了模型循环，还不足以描述完整任务。create_agent 因而绑定 DeerFlow 扩展的 ThreadState；下面的类型定义列出了同一条线程还要保存哪些事实。",
-        "源码中的 artifacts 和 delegations 说明了为什么这些数据不能都塞进对话文本：报告文件要交给下载与预览界面，委派记录要供子任务恢复和审计，它们都有自己的合并规则与消费者。",
         "这些字段还必须能被 checkpoint 序列化。可以重建的服务对象不应放进去，应该放稳定 id 和简单数据。例如 SandboxState 保存 sandbox_id，真正的 provider 由运行时根据 id 取得；Artifact 保存路径与元数据，而不是打开的文件句柄。",
         "只保存可序列化数据后，checkpoint 才能重建图状态。闭包、客户端和锁无法通过 checkpoint 还原，应留在运行时服务中。读取 checkpoint 也不会让新 worker 自动接管旧 task；恢复仍需要入口和所有权逻辑。",
         "状态也需要所有权。Lead Agent 可以更新主线程目标和产出；子 Agent 获得收窄后的任务与必要的 sandbox/thread data，但不会自动取得所有父状态。边界越明确，委派越不容易把无关记忆、权限或巨大上下文带过去。",
       ],
       snippetId: "03-thread-state",
-      snippetAfterParagraph: 2,
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "messages 只记录了模型循环，还不足以描述完整任务。create_agent 因而绑定 DeerFlow 扩展的 ThreadState；下面的类型定义列出了同一条线程还要保存哪些事实。",
+        takeaway:
+          "源码中的 artifacts 和 delegations 说明了为什么这些数据不能都塞进对话文本：报告文件要交给下载与预览界面，委派记录要供子任务恢复和审计，它们都有自己的合并规则与消费者。",
+      },
     },
     {
       id: "how-the-loop-stops",

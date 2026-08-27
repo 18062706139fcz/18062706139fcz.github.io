@@ -52,19 +52,34 @@ export type BookSectionVisual = {
   caption: string;
 };
 
-export type BookSection = {
+export type BookSourceBridge = {
+  setup: string;
+  takeaway: string;
+};
+
+type BookSectionBase = {
   id: string;
   title: string;
   eyebrow?: string;
   paragraphs: string[];
   highlights?: string[];
   bullets?: string[];
-  snippetId?: string;
-  snippetAfterParagraph?: number;
   note?: string;
   visual?: BookSectionVisual;
   visualAfterSnippet?: boolean;
 };
+
+export type BookSection =
+  | (BookSectionBase & {
+      snippetId: string;
+      snippetAfterParagraph: number;
+      sourceBridge: BookSourceBridge;
+    })
+  | (BookSectionBase & {
+      snippetId?: never;
+      snippetAfterParagraph?: never;
+      sourceBridge?: never;
+    });
 
 export type BookChapter = {
   slug: string;

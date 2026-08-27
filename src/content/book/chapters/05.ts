@@ -239,7 +239,6 @@ return None`,
       paragraphs: [
         "一次模型请求至少有六个来源：稳定的 system prompt、ThreadState.messages、DynamicContextMiddleware 生成的日期和记忆提醒、UploadsMiddleware 生成的 sales-notes.pdf 说明、绑定到模型的工具 schema，以及摘要后的历史表示。",
         "Context Engineering 要解决的是每类信息何时进入、保存多久、超过预算时如何处理。数据库中的 Thread 是原始数据，最终发送给 provider 的请求才是模型本轮实际看到的内容。",
-        "固定版本的 DynamicContextMiddleware 运行在 before_agent：首次会话会在第一条 HumanMessage 前插入隐藏的 system-reminder，同一天再次进入时不改消息，跨过午夜后只更新日期提醒。它不是每个模型节点都重新抓取全部上下文的总管。",
         "上传文件、技能内容、工具 schema 与 Agent 身份并不是 DynamicContextMiddleware 一次性注入的。它们分别来自 uploads 处理、系统提示构建、工具绑定和 runtime config，来源与寿命都不同。把这些路径分开，才能判断某段信息何时进入模型，也不会把“首次会话注入”误写成“每次模型调用都重算”。",
         "不同信息需要不同策略。系统约束保持稳定，用户目标随线程保存，工具结果按需要保留，较大的文件内容使用路径和摘要引用，可以重新加载的信息不必长期占用 token。",
         "DynamicContextMiddleware 接收 state 和 runtime，返回可选的状态补丁。Uploads、工具绑定和 runtime config 走独立路径，因此“模型没有看到文件”应检查上传文件上下文，而不是只检查动态记忆注入。",
@@ -247,6 +246,13 @@ return None`,
       ],
       highlights: ["最终发送给 provider 的请求才是模型本轮实际看到的内容。"],
       snippetId: "04-dynamic-context",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "六类信息并非由一个组件在每轮模型调用前全部重算。先查看 DynamicContextMiddleware 实现的是 before_agent 还是 before_model，才能确定日期与记忆注入的实际频率。",
+        takeaway:
+          "同步和异步入口都属于 before_agent，并把 _inject 的结果作为状态补丁返回。它在 Agent 入口处理一次动态内容，而不是每个模型节点都重新抓取整份 Context。",
+      },
     },
     {
       id: "summarization-is-state-transition",
@@ -260,6 +266,13 @@ return None`,
         "摘要模型标记为 middleware:summarize，并避免在模型层重复绑定 tracing callback。成本统计因此能区分摘要调用和 Lead Agent 调用，同时仍把两者归入同一个图级 trace。",
       ],
       snippetId: "04-summary-factory",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "摘要不是简单删除旧消息。构造 SummarizationMiddleware 时传入的参数可以确认，它除了 trigger 与 keep，还需要哪些模型信息和摘要前 Hook。",
+        takeaway:
+          "工厂把 before_summarization hooks、独立配置模型和本次运行模型一并交给摘要组件。压缩因此是一项可先保存关键事实、再选择模型执行的状态转换，而不是粗暴截断。",
+      },
     },
     {
       id: "skills-survive-compression",
@@ -267,11 +280,17 @@ return None`,
       eyebrow: "Durable Context",
       paragraphs: [
         "技能读取和子任务委派原本都以成对的 tool call 与 ToolMessage 出现在消息列里。若摘要把这些旧消息压掉，模型可能还知道‘做过调查’，却不知道调用过哪个技能、委派给谁、产物或终态在哪里。",
-        "当前 DeerFlow 用 DurableContextMiddleware 在摘要之前提取结构化引用：delegations 保存子任务账本，skill_context 保存已读取技能的名称、路径和描述，而不是永久复制整个 SKILL.md 正文。这些字段进入 checkpoint 后，即使原始工具消息被压缩，关键引用仍可重建。",
         "下一次模型调用时，中间件把 summary_text、delegations 与 skill_context 渲染成隐藏的 durable context data。它解决的是‘控制事实别随消息压缩消失’，不是把所有旧内容无限保真。需要技能完整规则时，模型仍可按稳定路径重新读取文件。",
         "结构化引用更短，可以验证并重新加载。完整 Skill 正文较长，也可能更新或包含不能改写的约束，因此不适合直接写入摘要。",
       ],
       snippetId: "04-skill-preservation",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "要让这些控制事实越过摘要边界，系统必须在旧 ToolMessage 还存在时提取它们。下面看 DurableContextMiddleware._capture 分别从哪里取得委派和技能引用。",
+        takeaway:
+          "代码把 delegations 与从 messages 解析出的 skills 写进独立状态字段，保存的是名称、路径和账本，而不是整份 SKILL.md。旧消息被压缩后，这些结构化引用仍可从 checkpoint 恢复。",
+      },
     },
     {
       id: "tool-output-budget",
@@ -285,6 +304,13 @@ return None`,
         "预算也不能无限缩小。过度截断会丢失关键证据，导致模型猜测或重复调用。搜索、命令和文件读取应使用不同上限，并允许模型根据文件路径分段读取完整结果。",
       ],
       snippetId: "04-tool-output-budget",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "这里需要区分“工具真实执行结果”和“下一轮模型可见表示”。查看 awrap_tool_call 的先后顺序，可以确认预算逻辑是在工具运行前限制产物，还是在成功返回后改写 ToolMessage。",
+        takeaway:
+          "源码先 await handler 得到完整结果，只在 _needs_budget 命中时调用 _patch_result。工具可以把完整文件留在 Sandbox，Middleware 只缩小送回模型的内容，并把阻塞 I/O 移到工作线程。",
+      },
     },
     {
       id: "memory-is-not-history",
@@ -292,13 +318,19 @@ return None`,
       eyebrow: "信息寿命",
       paragraphs: [
         "摘要用于控制当前 Thread 的消息长度，长期记忆用于跨 Thread 保存稳定事实。把摘要直接作为长期记忆，会把本次销售复盘的临时状态带到后续无关任务。",
-        "MemoryMiddleware 只在 Agent 结束后把 thread_id、原始 messages、user_id 和 agent_name 交给当前 MemoryManager。哪些内容算跨线程事实、是否进入去抖队列、怎样检索和持久化，由 DeerMem、OpenViking 等后端决定；不能把某个后端的内部流程说成 Middleware 本身。",
         "因此记忆可靠性也随后端与 failure policy 变化。DeerMem 可以本地抽取候选事实并排队，OpenViking 可以远程 capture/commit；两者都可能在进程退出或网络失败时丢掉尚未确认的更新。下一次运行只能召回已经成功写入并满足检索条件的内容。",
         "摘要与记忆经常被混淆。摘要服务当前 Thread，目标是让同一任务继续；记忆服务未来 Thread，目标是减少用户重复解释。前者保留控制流和近期证据，后者只保留稳定、高价值事实。把摘要直接当记忆，会把旧任务的临时状态带到新任务。",
         "长期记忆还需要可查看、可修正和可删除。记忆存储应与 checkpoint 分离：清理一个线程不应自动删除所有用户偏好，关闭长期记忆也不应影响 Run 的状态恢复。",
       ],
       highlights: ["摘要用于控制当前 Thread 的消息长度，长期记忆用于跨 Thread 保存稳定事实。"],
       snippetId: "04-memory-queue",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "长期记忆还要再划清一条边界：哪些句子值得保存，是 MemoryMiddleware 自己判断，还是交给当前后端？after_agent 的提交代码给出了职责分工。",
+        takeaway:
+          "MemoryMiddleware 把 thread_id、原始 messages、user_id 和 agent_name 交给 MemoryManager 后直接返回，不在这里抽取事实。筛选、纠正识别、去重和持久化都属于 DeerMem、OpenViking 等后端。",
+      },
       note: "历史回答过去说过什么；摘要回答当前任务还需要什么；记忆回答未来任务仍值得知道什么。",
     },
     {

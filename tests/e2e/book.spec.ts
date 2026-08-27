@@ -247,7 +247,10 @@ test.describe("standalone DeerFlow Book", () => {
       "不存在的模型名称",
     );
     await expect(modelSelection.locator("xpath=following-sibling::*[1]")).toContainText(
-      "回退只解决",
+      "requested_model_name",
+    );
+    await expect(modelSelection.locator("xpath=following-sibling::*[1]")).toContainText(
+      "default_model_name",
     );
 
     const loop = page.locator("#agent-loop .book-source-reading");
@@ -256,6 +259,30 @@ test.describe("standalone DeerFlow Book", () => {
     await expect(loop.locator("xpath=following-sibling::*[1]")).toContainText("这五项输入");
 
     await expect(page.getByRole("heading", { name: "中间件顺序如何影响执行" })).toHaveCount(0);
+  });
+
+  test("wraps every source excerpt in a source narrative bridge", async ({ page }) => {
+    const sourceCounts = [4, 4, 4, 5, 5, 5, 4, 4, 5, 5];
+
+    for (const [index, sourceCount] of sourceCounts.entries()) {
+      const slug = String(index + 1).padStart(2, "0");
+      await page.goto(`/chapter/${slug}`);
+
+      const sources = page.locator(".book-source-reading");
+      await expect(sources).toHaveCount(sourceCount);
+
+      for (let sourceIndex = 0; sourceIndex < sourceCount; sourceIndex += 1) {
+        const source = sources.nth(sourceIndex);
+        await expect(source.locator("xpath=preceding-sibling::*[1]")).toHaveAttribute(
+          "data-source-bridge",
+          "setup",
+        );
+        await expect(source.locator("xpath=following-sibling::*[1]")).toHaveAttribute(
+          "data-source-bridge",
+          "takeaway",
+        );
+      }
+    }
   });
 
   test("uses readable mixed-language typography", async ({ page }) => {

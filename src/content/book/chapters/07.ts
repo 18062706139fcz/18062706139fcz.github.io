@@ -196,6 +196,13 @@ return normalize_tool_result(self._maybe_stamp(result, request))`,
         "Tool 是可执行接口，Skill 是供 Agent 阅读的可复用方法，MCP 是外部服务暴露工具的协议。",
       ],
       snippetId: "05-load-tools",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "概念边界明确后，还要追踪一个 Tool 怎样真正进入模型请求。查看 get_available_tools 的装配路径，可以确认内置工具、MCP、子 Agent 开关和运行配置分别如何影响候选集合。",
+        takeaway:
+          "函数把多个来源统一成 BaseTool 列表，并按模型、工具组、MCP 与子 Agent 配置条件装配。后续策略仍会继续收窄它，所以“部署中存在某个工具”不等于“本次模型能调用它”。",
+      },
     },
     {
       id: "skill-is-method",
@@ -208,6 +215,13 @@ return normalize_tool_result(self._maybe_stamp(result, request))`,
         "解析器先识别 frontmatter，缺失时返回 None。解析结果用于技能加载和提示构建，allowed-tools 还会进入工具策略以限制 Agent 可调用的动作。Markdown 指令可以影响选择，但路径与权限仍由 Tool 和 Sandbox 强制校验。",
       ],
       snippetId: "05-skill-frontmatter",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "Skill 要能参与发现和工具收窄，首先必须从 Markdown 得到可靠元数据。下面看解析器如何识别 frontmatter 边界，以及缺少边界时为什么不把普通文档误当技能。",
+        takeaway:
+          "解析器只在明确的 YAML frontmatter 中读取 name、description 和 allowed-tools；边界缺失或格式无效时返回 None。正文仍是方法说明，权限与可执行动作不会因此凭空增加。",
+      },
     },
     {
       id: "deferred-discovery",
@@ -216,11 +230,17 @@ return normalize_tool_result(self._maybe_stamp(result, request))`,
       paragraphs: [
         "假设远端搜索 MCP server 提供二百个工具。发现前，模型请求只绑定常驻工具和 tool_search，ThreadState.promoted 为空；系统提示可以列出延迟能力的简要名称，却不把二百份完整 schema 都塞进去。模型搜索“行业销量数据”后，候选工具的完整 schema 被提升，promoted 状态记录本线程已发现的能力。",
         "MCP 和大型部署可能提供上百个工具。若每轮都把所有名称、描述和 schema 发给模型，工具说明会先于用户内容耗尽上下文，也会增加错误选择。DeerFlow 因此区分常驻工具与 deferred tools。",
-        "tool_search 提供固定的发现入口。模型先用关键词查询能力目录，找到候选后，相关工具的完整 schema 才会进入后续模型请求。",
         "DeferredToolFilterMiddleware 在模型调用前移除尚未提升的 deferred schema，并通过 request.override(tools=active) 生成请求。工具发现只让 schema 进入 provider 请求；模型还需要另行发起结构化 tool call 才会执行工具。",
         "这个模式也改善模型选择。面对十个高度相似工具，模型容易凭名称猜；先搜索得到少量带解释的候选，再看完整 schema，成功率通常更高。工具数量增长时，应优先改进发现索引，而不是继续扩大静态 Prompt。",
       ],
       snippetId: "05-deferred-filter",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "发现前的关键问题是：未提升工具是否真的从 provider 请求中消失，而不只是从提示文字里隐藏。查看 _filter_tools 如何组合常驻、搜索与 promoted 工具即可验证。",
+        takeaway:
+          "过滤器只保留常驻工具、tool_search 和 ThreadState.promoted 中已提升的 schema。模型先搜索目录，再在后续请求中获得候选的完整契约；发现本身不会执行目标工具。",
+      },
     },
     {
       id: "execution-boundary",
@@ -229,7 +249,6 @@ return normalize_tool_result(self._maybe_stamp(result, request))`,
       paragraphs: [
         "销售复盘 Skill 即使声明允许搜索，也不保证任何搜索调用都会成功。模型可能漏传必填参数、请求无权访问的数据源，或远端 MCP server 断开。Skill 只表达“方法允许用什么”，Tool schema、执行器和外部服务才决定这一次动作能否完成。",
         "工具执行层至少要区分参数错误、权限拒绝、环境故障和业务结果为空。前几类需要清楚错误，让模型修正或停止；空结果可能是有效事实。若全部返回同一种异常文本，Agent 会重复搜索、换写法，甚至把系统故障误判成没有数据。",
-        "ToolErrorHandlingMiddleware 会继续抛出 GraphBubbleUp 这类图控制信号，对普通 Exception 则记录日志并构造错误 ToolMessage 交回模型。Safety 与 Sandbox 可以在执行前拒绝高风险动作，错误内容进入 Context 前也会受到输出预算限制。",
         "副作用工具需要幂等性意识。模型可能因超时重试，Run 也可能在恢复后重新走到边界。写文件可以使用稳定路径与原子替换；外部发送、支付或删除则应由工具实现确认、请求键或防重，而不能期待模型永不重复调用。",
         "工具返回应尽量给出结构化事实：状态、标识、路径、计数和下一步。面向用户的长解释留给 Agent，面向模型的结果先保证可判断。返回越清楚，后续轮次越少，工具层也越容易单独测试。",
       ],
@@ -237,6 +256,13 @@ return normalize_tool_result(self._maybe_stamp(result, request))`,
         "Skill 只表达“方法允许用什么”，Tool schema、执行器和外部服务才决定这一次动作能否完成。",
       ],
       snippetId: "05-tool-error",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "异常进入 Wrapper 后还要区分业务失败与图控制信号。查看 ToolErrorHandlingMiddleware 的分支，可以确认哪些异常必须继续上抛，哪些会变成模型可见的 ToolMessage。",
+        takeaway:
+          "GraphBubbleUp 等控制流异常原样上抛，普通 Exception 才会记录并包装成错误 ToolMessage，正常结果则走标准化路径。这样模型能修正一般调用错误，又不会吞掉中断与路由信号。",
+      },
     },
     {
       id: "choose-the-extension-point",

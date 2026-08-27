@@ -244,6 +244,13 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "Sandbox 规定动作在哪里执行以及可以访问哪些路径；Artifact 表示哪些输出已经明确交给用户。",
       ],
       snippetId: "07-sandbox-interface",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "“Sandbox”这个名字本身不能证明隔离强度。查看抽象接口实际要求的属性和方法，先确定所有 provider 必须提供哪些共同能力，以及哪些实现细节根本不在契约内。",
+        takeaway:
+          "接口只规定 id、命令与文件等最小操作，不承诺容器、虚拟机或远程隔离。具体环境由 SandboxProvider 提供，因此安全判断必须落到实际 provider，而不能从抽象类名推断。",
+      },
     },
     {
       id: "lazy-lifecycle",
@@ -251,12 +258,18 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
       eyebrow: "生命周期",
       paragraphs: [
         "ThreadData 为同一用户与 thread_id 解析 workspace、uploads 和 outputs。uploads 放用户输入，workspace 放 Agent 中间工作，outputs 只放准备交付的文件。模型使用 /mnt/user-data/... 虚拟路径，底层路径服务再映射到当前用户和线程的真实目录。",
-        "SandboxMiddleware 默认启用 lazy_init。纯问答不会创建环境；首次调用文件或命令工具时，系统根据 thread_id 获取 sandbox_id，并将其写入可 checkpoint 的状态。后续工具通过 provider.get 和 sandbox_id 取得环境。",
         "如果配置关闭 lazy init，中间件在 before_agent 阶段提前获取。这适合确定每次都要访问工作目录、且希望隐藏首次工具延迟的场景。同步和异步路径分别调用 provider.acquire 与 acquire_async，避免阻塞 Gateway 事件循环。",
         "SandboxState 只保存 sandbox_id。Provider 客户端、锁和进程句柄留在服务层，需要时根据 id 查找。这个边界让 checkpoint 可序列化，但能否由新 worker 重新连接，仍取决于具体 provider 是否共享相同环境，不能从 sandbox_id 字段自动推断。",
         "生命周期的难点是复用与回收平衡。中间件在 Agent 结束时调用 release，但 release 的实际语义由 provider 决定：本地实现可以保留缓存，AIO 实现可以把容器放回 warm pool，应用关闭时再由 shutdown 统一清理。调用方不应把 release 等同于立即删除工作区。",
       ],
       snippetId: "07-lazy-acquire",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "目录已按 Thread 固定，但执行环境可以延迟创建。查看 SandboxMiddleware 的首次工具路径，确认它用哪些身份取得环境，又把什么写回可持久化状态。",
+        takeaway:
+          "lazy_init 路径根据 user_id 与 thread_id 调用 provider.acquire，把返回的 sandbox_id 写入 SandboxState；后续工具再凭 id 调用 provider.get。纯问答因此不必提前创建环境。",
+      },
     },
     {
       id: "virtual-paths",
@@ -270,6 +283,13 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "并发写文件时还要考虑锁。Lead Agent 与多个子 Agent 可能共享同一工作目录，单纯依靠最后写入会导致损坏。文件操作锁、分目录约定或原子替换可以把冲突变成可观察行为，而不是偶发的半文件。",
       ],
       snippetId: "07-present-files",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "write_file 成功只更新了磁盘与工具消息，交付还缺最后一步。查看 present_files 返回的 Command，可以确认它必须同时通知模型侧和前端侧哪两类消费者。",
+        takeaway:
+          "Command 一边追加对应的 ToolMessage，让父 Agent 知道登记结果；另一边更新 ThreadState.artifacts，让前端按结构化路径展示文件。两份表示共享一次动作，却服务不同消费者。",
+      },
     },
     {
       id: "security-outside-prompt",
@@ -283,6 +303,13 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "日志与错误不能泄露宿主真实路径、环境变量或命令中的凭据。错误对模型要足够可行动，对用户要足够可解释，对运维则可在受控日志中保留详细证据。三个受众不应该共享同一段原始异常。",
       ],
       snippetId: "07-path-traversal",
+      snippetAfterParagraph: 2,
+      sourceBridge: {
+        setup:
+          "Prompt 已经提醒模型不要越界，但安全结论必须由代码给出。下面的 _reject_path_traversal 在执行前检查哪些路径形态，为什么即使模型坚持传入 ../ 也无法绕过？",
+        takeaway:
+          "_reject_path_traversal 先统一路径分隔符，再逐段识别 .. 并抛出 PermissionError；它不依赖模型是否遵守文字规则。提示词负责减少误调用，Sandbox 与 security 代码才是可强制的边界。",
+      },
     },
     {
       id: "failure-and-recovery",
@@ -290,7 +317,6 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
       eyebrow: "文件交付",
       paragraphs: [
         "present_files 让 Agent 可以生成多个中间版本，再只登记最终报告。前端无需扫描工作目录，也不会把搜索缓存、命令日志或未完成草稿误认为交付物。",
-        "前端工具函数直接从 thread.values.artifacts 读取路径，并拼接 thread_id 对应的 Artifact API。它不扫描 Sandbox，也不读取模型自然语言里的路径。HTML、XHTML 与 SVG 等可执行文档由后端响应策略强制下载，以降低同源脚本风险；普通可预览类型才进入内嵌查看流程。",
         "页面切换线程时也依赖这个数组重新选择文件：thread_id 决定请求哪个线程的 Artifact 路由，absolutePath 决定 outputs 内的目标。若只保存一个公共下载 URL，线程权限和路径归属会被揉在一起；由后端按 thread_id 再解析文件，可以在每次读取时重新执行所有权检查。",
         "这也解释了为什么 ToolMessage 不能替代 artifacts。ToolMessage 是给模型继续推理和给聊天展示的执行反馈，可能被摘要；artifacts 是结构化线程状态，由 reducer 合并去重，前端可以稳定读取。两个字段在同一个 Command 中更新，是为了让模型和界面同时得知成功，却各自使用适合自己的表示。",
         "Sandbox 可能启动超时、镜像缺失、磁盘写满、后台进程退出或远程连接中断。Provider 应把这些情况转换为类型清楚的异常，工具层再决定能否返回模型重试。把所有故障压成 command failed，会让 Agent 在错误层面反复尝试。",
@@ -302,6 +328,13 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "ToolMessage 是给模型继续推理和给聊天展示的执行反馈，可能被摘要；artifacts 是结构化线程状态，由 reducer 合并去重，前端可以稳定读取。",
       ],
       snippetId: "07-frontend-artifacts",
+      snippetAfterParagraph: 1,
+      sourceBridge: {
+        setup:
+          "文件登记后，前端仍要决定从哪里读路径、怎样构造下载地址。查看 artifacts 工具函数，确认它是否扫描 Sandbox、解析聊天文本，还是只消费 ThreadState 的结构化数组。",
+        takeaway:
+          "前端只遍历 thread.values.artifacts，并用 thread_id 与 absolutePath 构造受控 Artifact API。它既不扫描目录，也不相信 ToolMessage 中的自然语言路径；每次读取都能重新执行线程所有权检查。",
+      },
       note: "Sandbox 的目标不是让危险消失，而是把危险动作放进可限制、可观察、可回收的边界。",
     },
     {
