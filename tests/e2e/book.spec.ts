@@ -50,7 +50,9 @@ test.describe("standalone DeerFlow Book", () => {
     await page.goto("/chapter/04");
 
     await expect(page.locator("#chapter-article .book-code")).toHaveCount(5);
-    await expect(page.getByRole("link", { name: /查看.*memory_middleware\.py.*源码/ })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /查看.*memory_middleware\.py.*源码/ }),
+    ).toBeVisible();
   });
 
   test("switches every syntax token to the matching theme palette", async ({ page }) => {

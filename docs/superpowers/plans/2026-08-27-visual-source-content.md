@@ -4,7 +4,7 @@
 
 **Goal:** Turn every chapter into a visual, source-backed explanation by adding one native concept diagram per chapter, raising source coverage to at least four code-backed sections per chapter, and placing code inside the argument instead of after the prose.
 
-**Architecture:** Extend the chapter content model with a small declarative diagram schema and render it through one accessible HTML/CSS component. Keep all chapter-specific meaning in `src/content/book/chapters.ts`, while `BookReader` owns the reading rhythm and existing `CodeExcerpt` owns syntax-highlighted source cards. All snippets are copied from DeerFlow commit `8fca56c` and link to that exact revision.
+**Architecture:** Extend the chapter content model with a small declarative diagram schema and render it through one accessible HTML/CSS component. Keep all chapter-specific meaning in `src/content/book/chapters/*.ts`, while `BookReader` owns the reading rhythm and existing `CodeExcerpt` owns syntax-highlighted source cards. All snippets are copied from DeerFlow commit `8fca56c` and link to that exact revision.
 
 **Tech Stack:** Next.js 16, React 19, TypeScript, CSS, Vitest, Playwright, Shiki.
 
@@ -13,6 +13,7 @@
 ### Task 1: Lock the new content contract with failing tests
 
 **Files:**
+
 - Modify: `src/content/book/types.ts`
 - Modify: `tests/unit/book-content.test.ts`
 - Modify: `tests/e2e/book.spec.ts`
@@ -47,6 +48,7 @@ git commit -m "test: define visual source chapter contract"
 ### Task 2: Build the diagram and source-first reading rhythm
 
 **Files:**
+
 - Create: `src/components/book/book-concept-diagram.tsx`
 - Modify: `src/components/book/book-reader.tsx`
 - Modify: `src/app/globals.css`
@@ -86,7 +88,8 @@ git commit -m "feat: add chapter concept diagrams"
 ### Task 3: Add diagrams and source coverage to chapters 01–04
 
 **Files:**
-- Modify: `src/content/book/chapters.ts`
+
+- Modify: `src/content/book/chapters/01.ts` through `04.ts`
 - Source-read only: `/Users/bytedance/Documents/Playground/deer-flow/backend/app/gateway/routers/thread_runs.py`
 - Source-read only: `/Users/bytedance/Documents/Playground/deer-flow/backend/packages/harness/deerflow/agents/**`
 - Source-read only: `/Users/bytedance/Documents/Playground/deer-flow/backend/packages/harness/deerflow/runtime/**`
@@ -121,14 +124,15 @@ Expected: chapter 04 passes five-card coverage; the global minimum remains red u
 **Step 6: Commit chapters 01–04**
 
 ```bash
-git add src/content/book/chapters.ts
+git add src/content/book/chapters/{01,02,03,04}.ts
 git commit -m "content: ground chapters one through four in source"
 ```
 
 ### Task 4: Add diagrams and source coverage to chapters 05–08
 
 **Files:**
-- Modify: `src/content/book/chapters.ts`
+
+- Modify: `src/content/book/chapters/05.ts` through `08.ts`
 - Source-read only: `/Users/bytedance/Documents/Playground/deer-flow/backend/packages/harness/deerflow/tools/**`
 - Source-read only: `/Users/bytedance/Documents/Playground/deer-flow/backend/packages/harness/deerflow/skills/**`
 - Source-read only: `/Users/bytedance/Documents/Playground/deer-flow/backend/packages/harness/deerflow/subagents/**`
@@ -160,7 +164,9 @@ Keep checkpoint and event-store contracts; add journal/worker coordination, leas
 
 **Step 6: Run all automated tests**
 
-Run: `npm run lint`
+Run: `npm run format`
+
+Run: `npm run typecheck`
 
 Run: `npm run test`
 
@@ -173,20 +179,21 @@ Expected: all commands pass.
 **Step 7: Commit chapters 05–08**
 
 ```bash
-git add src/content/book/chapters.ts
+git add src/content/book/chapters/{05,06,07,08}.ts
 git commit -m "content: ground chapters five through eight in source"
 ```
 
 ### Task 5: Visual QA, review, and integration
 
 **Files:**
+
 - Modify as needed: `src/app/globals.css`
 - Modify as needed: `src/components/book/book-concept-diagram.tsx`
-- Modify as needed: `src/content/book/chapters.ts`
+- Modify as needed: `src/content/book/chapters/*.ts`
 
 **Step 1: Start the production build locally**
 
-Run: `npm run build && npm run start -- --port 3100`
+Run: `npm run build && pnpm exec next start --hostname 127.0.0.1 --port 3100`
 
 **Step 2: Inspect representative chapters**
 
@@ -200,7 +207,7 @@ Check diagram connectors, source-card spacing, syntax colors, sticky navigation,
 
 Run: `git status --short`
 
-Run: `npm run lint && npm run test && npm run build && npm run test:e2e`
+Run: `npm run format && npm run typecheck && npm run test && npm run build && npm run test:e2e`
 
 Expected: clean worktree after generated Next.js noise is restored; every check passes.
 
@@ -211,4 +218,3 @@ Ask the existing reviewer to verify exact pinned source excerpts, accessibility,
 **Step 6: Integrate the feature branch**
 
 Merge `codex/visual-source-content` into the standalone book project only. Do not modify `/Users/bytedance/Documents/Playground/deer-flow`.
-

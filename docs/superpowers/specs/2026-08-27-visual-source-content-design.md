@@ -15,16 +15,16 @@
 
 ### 每章一张主题图
 
-| 章节 | 图解主题 | 关键路径 |
-| --- | --- | --- |
-| 01 | Harness 总览 | UI → Gateway → Lead Agent → Runtime |
-| 02 | Run 时序 | Request → Run record → Agent loop → Events |
-| 03 | Agent 循环 | Runtime config → Middleware → Model/Tools → ThreadState |
-| 04 | 上下文生命周期 | Dynamic context → Budget → Summary → Memory |
-| 05 | 能力发现 | Tool contract → Policy → Skill/MCP → Tool result |
-| 06 | 委派回流 | Parent → Task tool → Sub-agent → Result |
-| 07 | Sandbox 生命周期 | Acquire → Virtual path → Execute → Release |
-| 08 | 恢复链 | Event → Checkpoint → Lease → Resume |
+| 章节 | 图解主题         | 关键路径                                                |
+| ---- | ---------------- | ------------------------------------------------------- |
+| 01   | Harness 总览     | UI → Gateway → Lead Agent → Runtime                     |
+| 02   | Run 时序         | Request → Run record → Agent loop → Events              |
+| 03   | Agent 循环       | Runtime config → Middleware → Model/Tools → ThreadState |
+| 04   | 上下文生命周期   | Dynamic context → Budget → Summary → Memory             |
+| 05   | 能力发现         | Tool contract → Policy → Skill/MCP → Tool result        |
+| 06   | 委派回流         | Parent → Task tool → Sub-agent → Result                 |
+| 07   | Sandbox 生命周期 | Acquire → Virtual path → Execute → Release              |
+| 08   | 恢复链           | Event → Checkpoint → Lease → Resume                     |
 
 图解使用可复用 `BookConceptDiagram` 组件。内容数据包括标题、说明、布局类型和 4 个节点；节点包含短标签与一句职责说明。组件用 HTML/CSS 绘制，不依赖 Mermaid、Canvas 或静态图片。
 
