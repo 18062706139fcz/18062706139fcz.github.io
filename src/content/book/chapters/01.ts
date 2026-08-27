@@ -75,7 +75,7 @@ class RunContext:
     """Infrastructure dependencies for a single agent run.
 
     Groups checkpointer, store, and persistence-related singletons so that
-    \`run_agent\` (and any future callers) receive one object instead of a
+    \`\`run_agent\`\` (and any future callers) receive one object instead of a
     growing list of keyword arguments.
     """
 
@@ -132,7 +132,7 @@ class RunContext:
       paragraphs: [
         "让 Agent 多跑几十轮，并不等于把 recursion_limit 调大。上下文会膨胀，工具可能阻塞，模型会重复尝试，用户可能中途改变目标，服务进程也可能重启。DeerFlow 的复杂度主要来自对这些现实条件的承认。",
         "中间件负责在循环边缘处理摘要、记忆、待办、图片、错误和循环检测；Sandbox 把命令与文件写入隔离环境；checkpoint 保存图状态；事件流把进度送到 Web、TUI 或 IM 渠道。它们共同把一次脆弱的长调用拆成多个可观察、可限制、可恢复的步骤。",
-        "这种设计的代价是部署和配置不再只有一个模型密钥。持久服务要考虑数据库、沙箱提供方、事件存储、跨 worker 的 stream bridge 和运行所有权。DeerFlow 仍提供内存与本地模式，方便试用；但它不会把试用配置伪装成生产级可靠性。",
+        "这种设计的代价是部署和配置不再只有一个模型密钥。持久服务要考虑数据库、沙箱提供方、事件存储与 stream bridge；当前 RunManager 的活跃 task 仍属于单个进程，多 worker 所有权需要部署层额外设计。DeerFlow 提供内存与本地模式方便试用，但这些后端不等于生产级接管能力。",
         "选择是否使用 DeerFlow，可以用一个简单标准：如果任务只需要一次模型响应，Harness 可能过重；如果任务需要调用多种工具、产出文件、持续数分钟以上、允许中途干预或要求失败后恢复，这些边界会开始回报它们的成本。",
       ],
       bullets: [

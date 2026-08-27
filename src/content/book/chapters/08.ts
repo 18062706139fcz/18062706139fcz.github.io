@@ -4,24 +4,42 @@ const chapter: BookChapter = {
   slug: "08",
   title: "长时运行",
   subtitle: "Checkpoint、恢复、事件流与调试",
-  dek: "长时任务可靠，不是因为进程永远不崩，而是因为状态、运行所有权和事件都有独立记录。理解这三条时间线，才能解释等待、重连、取消和恢复。",
+  dek: "长时任务可理解，不是因为进程永远不崩，而是因为图状态、Run 记录和有序事件分别留下证据。也必须看清边界：记录可以持久化，活跃执行却仍可能只属于一个进程。",
   englishTitle: "Long-running Work",
   englishSummary:
-    "DeerFlow makes long-running work durable through three coordinated timelines: LangGraph checkpoints for conversation state, RunStore records for ownership and terminal status, and ordered run events for live delivery and replay. Recovery reconciles these timelines instead of pretending a process never fails.",
+    "DeerFlow separates long-running facts into LangGraph checkpoints, RunStore status records, and ordered events for delivery and replay. The pinned implementation still owns each live asyncio task inside one RunManager process: records can survive restart, but automatic cross-worker leasing and takeover are not part of this code path.",
   diagram: {
-    title: "恢复闭环",
-    caption: "事件解释发生过什么，Checkpoint 保存继续所需状态，租约确认谁能推进下一步。",
-    kind: "loop",
+    title: "长时运行的四个观察面",
+    caption: "输入、图状态、运行记录和有序事件分别回答不同问题；持久化不等于自动接管。",
+    kind: "layers",
     steps: [
-      { label: "Event", detail: "按序记录可交付的运行事实" },
-      { label: "Checkpoint", detail: "保存 Agent 图的可恢复状态" },
-      { label: "Lease", detail: "验证当前执行者仍拥有运行权" },
-      { label: "Resume", detail: "从一致边界继续或安全结算" },
+      { label: "Input", detail: "记录本次 Run 从什么目标开始" },
+      { label: "Checkpoint", detail: "保存 Agent 图可继续读取的状态" },
+      { label: "Run record", detail: "保存状态、统计与最终摘要" },
+      { label: "Ordered events", detail: "支持实时交付与按序回看" },
     ],
   },
-  map: ["Checkpoint", "Run ownership", "Ordered events", "Reconciliation"],
-  englishMap: ["Checkpoint", "Run ownership", "Ordered events", "Reconciliation"],
+  map: ["Run input", "Checkpoint", "Run record", "Ordered events"],
+  englishMap: ["Run input", "Checkpoint", "Run record", "Ordered events"],
   snippets: [
+    {
+      id: "08-run-journal",
+      language: "python",
+      label: "runtime/journal.py · RunJournal",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/journal.py",
+      code: `def __init__(
+    self,
+    run_id: str,
+    thread_id: str,
+    event_store: RunEventStore,
+    *,
+    track_token_usage: bool = True,
+    flush_threshold: int = 20,
+    progress_reporter: Callable[[dict], Awaitable[None]] | None = None,
+    progress_flush_interval: float = 5.0,
+):`,
+    },
     {
       id: "08-checkpointer",
       language: "python",
@@ -47,6 +65,29 @@ async def list_events(
     limit: int = 500,
 ) -> list[dict]:`,
     },
+    {
+      id: "08-run-record",
+      language: "python",
+      label: "runtime/runs/manager.py · RunRecord",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/runs/manager.py",
+      code: `@dataclass
+class RunRecord:
+    """Mutable record for a single run."""
+
+    run_id: str
+    thread_id: str
+    assistant_id: str | None
+    status: RunStatus
+    on_disconnect: DisconnectMode
+    multitask_strategy: str = "reject"
+    metadata: dict = field(default_factory=dict)
+    kwargs: dict = field(default_factory=dict)
+    created_at: str = ""
+    updated_at: str = ""
+    task: asyncio.Task | None = field(default=None, repr=False)
+    abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)`,
+    },
   ],
   sections: [
     {
@@ -54,11 +95,12 @@ async def list_events(
       title: "先分清三条时间线",
       eyebrow: "模型",
       paragraphs: [
-        "Checkpoint 保存 Agent 图状态：消息、待办、SandboxState 与其他可序列化字段。RunStore 保存一次执行的管理事实：run_id、owner、状态、租约、统计和取消意图。RunEventStore 保存按序对外事件。三者相关，却不能互相替代。",
-        "如果只有 checkpoint，系统知道对话走到哪里，却不知道当前是否有 worker 正在执行；如果只有 RunRecord，知道运行状态，却无法恢复模型上下文；如果只有事件流，界面能回放过程，却不能证明最终状态已经持久化。",
-        "正常运行时，三条线近似同步：图推进并写 checkpoint，Run 更新 heartbeat 与统计，事件按序发布。故障发生时它们会短暂分叉，因此恢复逻辑必须比较事实，而不是相信最后一条日志。",
-        "这也是为什么长时系统看起来比普通请求多出很多表和接口。每份记录回答不同问题：继续从哪里开始，谁有权收尾，订阅者错过了什么。边界清楚后，重复存储不再是浪费，而是可靠性的交叉证据。",
+        "Checkpoint 保存 Agent 图状态：消息、待办、SandboxState 与其他可序列化字段。RunStore 保存一次执行的管理事实：run_id、状态、时间、模型、统计和最终消息摘要。RunEventStore 保存按序对外事件。三者相关，却不能互相替代。",
+        "如果只有 checkpoint，系统知道图走到哪里，却无法快速列出一次 Run 的管理状态；如果只有 RunRecord，知道 success 或 error，却无法还原模型上下文；如果只有事件流，界面能回看过程，却不能继续 LangGraph 状态。",
+        "正常运行时，图推进并写 checkpoint，RunJournal 捕获消息与 token，RunManager 更新进度和终态，事件按序发布。进程异常退出时这些记录可能停在不同边界；固定版本没有自动 reconciler 替你宣布哪份记录获胜。",
+        "因此这里的正确心智模型不是三条时间线自动互相修复，而是三份可核对证据：Checkpoint 回答图保存了什么，RunRecord 回答管理层最后写了什么，事件回答订阅者看到了什么。先分清问题，再决定恢复或人工结算。",
       ],
+      snippetId: "08-run-journal",
     },
     {
       id: "checkpoint-backends",
@@ -80,34 +122,35 @@ async def list_events(
         "RunEventStore 为每个 Run 保存单调递增序号。SSE 客户端收到事件 id 后，下次可从 after cursor 继续。没有稳定序号，重连只能猜时间戳，重复与遗漏无法区分。",
         "事件后端可以是内存、JSONL 或数据库，StreamBridge 可以是内存或 Redis。Store 负责 durable list，Bridge 负责实时 publish 和 wait。小部署把二者放在进程内很简单；多 worker 必须使用共享实现，否则订阅请求落到另一台机器就看不到事件。",
         "保留窗口会裁剪旧事件。客户端游标早于窗口时，服务端发 gap 而不是静默返回不完整历史。前端收到 gap 后重新拉 Thread 与 Run 的持久状态，再从当前尾部订阅。这比假装连续更诚实，也避免 UI 基于缺失片段计算错误状态。",
-        "终止标记也属于事件协议。它告诉等待者何时可以停止长轮询，但仍应和 RunStore 终态核对。发布失败时，heartbeat 刷新或 wait 接口可从 durable record 发现完成；事件是快速路径，不是唯一事实来源。",
+        "终止标记也属于事件协议。它告诉流式订阅者不会再有新事件；wait 接口则查询 RunRecord 的终态。两条路径通常由同一个 worker 结算，却仍应分别检查，因为连接结束与状态成功不是同一个事实。",
       ],
       snippetId: "08-event-store",
     },
     {
       id: "ownership-and-recovery",
-      title: "租约把正在运行变成可验证事实",
+      title: "RunRecord 持久化状态，但执行所有权仍在进程内",
       eyebrow: "所有权",
       paragraphs: [
-        "单个进程里，RunManager 持有 asyncio task 就能知道谁在运行。多 worker 环境中，这个引用只在本机可见。DeerFlow 因此把 owner_id、lease expiry 和 heartbeat 写入共享 RunStore，让其他 worker 能验证所有权。",
-        "活跃 worker 周期续租。取消请求落到非 owner 时，不直接假设任务不存在，而是持久化 interrupt 或 rollback intent；owner 在续租边界观察并执行。这样负载均衡无需粘性会话，也不会让相同按钮随机成功或失败。",
-        "若租约过期，reconciler 选择候选并执行原子 takeover claim。原子检查再次确认旧 owner 没有刚刚续租，也确认没有另一名 reconciler 已接管。成功者负责把孤儿 Run 标记错误或恢复，并发布一致的终止信息。",
-        "租约不能撤销已经发生的外部副作用。旧 worker 在确认失去租约后会停止本地执行并抑制 checkpoint、回执和状态收尾，但正在远端进行的工具调用可能仍完成。高风险工具仍需自己的幂等键、确认和审计。",
+        "RunRecord 同时含有可持久化字段和进程内字段。status、时间、模型与统计可以写进 RunStore；task、abort_event 和 abort_action 则只在当前 Python 进程有效。看到数据库中一条 running 记录，不能反推出仍有活跃 asyncio task。",
+        "取消也遵循这个边界。RunManager.cancel 只能设置本机 record 的 abort_event 并取消本机 task；路由若从持久层读到记录、却在当前 worker 找不到活跃对象，会返回 cannot be cancelled 的冲突，而不是远程接管。",
+        "这意味着共享数据库、数据库事件存储和 Redis StreamBridge 可以改善多进程可见性，却不会自动生成 owner lease、heartbeat 或 takeover。若部署需要跨 worker 的可靠取消与孤儿恢复，还要增加粘性路由、外部队列，或实现显式的所有权协议。",
+        "诚实写出这个缺口比画一个不存在的恢复闭环更重要。Checkpoint 让后续 Run 能继续线程状态，RunStore 让历史可查询；但正在执行的函数是否能跨进程恢复，是另一项尚未由这些接口单独解决的能力。",
       ],
+      snippetId: "08-run-record",
     },
     {
       id: "debug-from-facts",
       title: "调试长时任务，从事实表开始",
       eyebrow: "排查",
       paragraphs: [
-        "遇到页面一直运行中，先查 RunRecord 的状态、owner 和 heartbeat，再查终止事件是否发布，最后看前端游标。若 Run 已 success 而页面没结束，问题多半在事件交付；若 heartbeat 已过期仍 running，问题在恢复与对账。",
+        "遇到页面一直运行中，先查 RunRecord 的状态和 updated_at，再看当前 worker 是否仍持有同一 run_id 的内存记录与 task，最后查终止事件和前端游标。数据库里长期停在 running、进程里却没有 task，说明需要人工或部署层对账。",
         "遇到对话丢步骤，查最新 checkpoint 的 channel values 与 checkpoint id，再对照 Run 的输入和事件序列。不要先从聊天渲染猜测，因为 UI 可能只缺一个 replay 片段，底层状态仍完整。",
-        "遇到重复消息，比较事件 seq、delivery receipt 和前端 Last-Event-ID。重连会合法地重放尚未确认的事件，消费者必须按 id 去重；若服务端生成了两个不同 seq，则继续查 owner 与重复执行。",
-        "最终原则是把观察映射到三条时间线：Agent 状态是否正确，Run 所有权是否正确，事件交付是否连续。日志用于解释这些事实，不替代它们。做到这一点，分钟到小时的任务即使跨越断连和重启，也仍然可理解。",
+        "遇到重复消息，比较事件 seq 与前端 Last-Event-ID。重连会合法地回放尚未消费的事件，消费者必须按 id 去重；若服务端生成了两个不同 seq，再检查是否启动了重复 Run 或重复发布。",
+        "最终原则是把观察映射到三份事实：Agent checkpoint 是否正确，Run 管理状态是否正确，事件交付是否连续。日志用于解释这些事实，不替代它们；当前实现的进程内所有权缺口也必须作为部署约束记录下来。",
       ],
       bullets: [
         "状态错：查 checkpoint。",
-        "运行卡：查 owner、lease 与 RunStore。",
+        "运行卡：查 RunStore，再核对当前进程里的 task。",
         "界面漏：查 event seq、cursor 与 gap。",
       ],
       note: "可靠的长时运行不承诺永不失败；它承诺失败后仍能判断发生了什么，并安全地走到终态。",

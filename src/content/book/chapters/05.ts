@@ -49,6 +49,38 @@ if not front_matter_match:
 
 front_matter_text = front_matter_match.group(1)`,
     },
+    {
+      id: "05-deferred-filter",
+      language: "python",
+      label: "deferred_tool_filter_middleware.py · _filter_tools",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/deferred_tool_filter_middleware.py",
+      code: `def _filter_tools(self, request: ModelRequest) -> ModelRequest:
+    if not self._deferred:
+        return request
+    hide = self._hidden(request.state)
+    if not hide:
+        return request
+    active = [t for t in request.tools if getattr(t, "name", None) not in hide]
+    if len(active) < len(request.tools):
+        logger.debug("Filtered %d deferred tool schema(s) from model binding", len(request.tools) - len(active))
+    return request.override(tools=active)`,
+    },
+    {
+      id: "05-tool-error",
+      language: "python",
+      label: "tool_error_handling_middleware.py · wrap_tool_call",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/tool_error_handling_middleware.py",
+      code: `try:
+    return handler(request)
+except GraphBubbleUp:
+    # Preserve LangGraph control-flow signals (interrupt/pause/resume).
+    raise
+except Exception as exc:
+    logger.exception("Tool execution failed (sync): name=%s id=%s", request.tool_call.get("name"), request.tool_call.get("id"))
+    return self._build_error_message(request, exc)`,
+    },
   ],
   sections: [
     {
@@ -85,6 +117,7 @@ front_matter_text = front_matter_match.group(1)`,
         "延迟发现不是字符串搜索的装饰。系统需要把候选能力与服务器、权限和当前 Agent 关联起来，避免模型通过搜索绕过 allowlist。DeferredToolFilterMiddleware 在模型调用前过滤和提升，确保发现结果仍受同一策略约束。",
         "这个模式也改善模型选择。面对十个高度相似工具，模型容易凭名称猜；先搜索得到少量带解释的候选，再看完整 schema，成功率通常更高。工具数量增长时，应优先改进发现索引，而不是继续扩大静态 Prompt。",
       ],
+      snippetId: "05-deferred-filter",
     },
     {
       id: "execution-boundary",
@@ -96,6 +129,7 @@ front_matter_text = front_matter_match.group(1)`,
         "副作用工具需要幂等性意识。模型可能因超时重试，Run 也可能在恢复后重新走到边界。写文件可以使用稳定路径与原子替换；外部发送、支付或删除则应由工具实现确认、请求键或防重，而不能期待模型永不重复调用。",
         "工具返回应尽量给出结构化事实：状态、标识、路径、计数和下一步。面向用户的长解释留给 Agent，面向模型的结果先保证可判断。返回越清楚，后续轮次越少，工具层也越容易单独测试。",
       ],
+      snippetId: "05-tool-error",
     },
     {
       id: "choose-the-extension-point",

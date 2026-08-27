@@ -56,6 +56,57 @@ async def task_tool(
             token_usage_records=collector.snapshot_records(),
         )`,
     },
+    {
+      id: "06-registry-resolution",
+      language: "python",
+      label: "subagents/registry.py · get_subagent_config",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/subagents/registry.py",
+      code: `# Step 1: Look up built-in, then fall back to custom_agents
+config = BUILTIN_SUBAGENTS.get(name)
+if config is None:
+    config = _build_custom_subagent_config(name, app_config=app_config)
+if config is None:
+    return None
+
+# Step 2: Apply per-agent overrides from config.yaml agents section.
+# Only explicit per-agent overrides are applied here. Global defaults
+# (timeout_seconds, max_turns at the top level) apply to built-in agents
+# but must NOT override custom agents' own values — custom agents define
+# their own defaults in the custom_agents section.
+subagents_config = _resolve_subagents_app_config(app_config)
+is_builtin = name in BUILTIN_SUBAGENTS
+agent_override = subagents_config.agents.get(name)
+
+overrides = {}`,
+    },
+    {
+      id: "06-initial-state",
+      language: "python",
+      label: "subagents/executor.py · _build_initial_state",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/subagents/executor.py",
+      code: `# Load skills as conversation items (Codex pattern)
+skills = await self._load_skills()
+filtered_tools = self._apply_skill_allowed_tools(skills)
+skill_messages = await self._load_skill_messages(skills)
+
+# Combine system_prompt and skills into a single SystemMessage.
+# Some LLM APIs reject multiple SystemMessages with
+# "System message must be at the beginning."
+system_parts: list[str] = []
+if self.config.system_prompt:
+    system_parts.append(self.config.system_prompt)
+for skill_msg in skill_messages:
+    system_parts.append(skill_msg.content)
+
+messages: list[Any] = []
+if system_parts:
+    messages.append(SystemMessage(content="\\n\\n".join(system_parts)))
+
+# Then the actual task
+messages.append(HumanMessage(content=task))`,
+    },
   ],
   sections: [
     {
@@ -80,6 +131,7 @@ async def task_tool(
         "注册表把创建逻辑与调用逻辑分开。task 工具不需要知道每种执行者如何配置，Executor 只接收解析后的 SubagentConfig。新增类型时修改配置和注册，不必在 Lead Agent Prompt 里硬编码分支。",
         "模型选择也可以和主 Agent 不同。复杂规划留给强模型，批量检索或格式整理交给更快模型；但调用方必须能从 token 记录看到成本归属。DeerFlow 用 subagent:name 标签和 collector 单独统计，避免全部记在 Lead Agent 头上。",
       ],
+      snippetId: "06-registry-resolution",
     },
     {
       id: "narrowed-context",
@@ -91,6 +143,7 @@ async def task_tool(
         "SandboxState 与 ThreadData 可以从父运行传入。共享 sandbox 让子 Agent 能读取父任务已生成的文件，thread_id 让工具使用正确工作目录；但共享的是稳定 id 与范围，不是父 Agent 的内部对象。",
         "技能还可以声明 allowed tools，Executor 在构建初始 state 时据此过滤工具。这样子 Agent 即使加载了通用工具目录，也只能调用当前技能允许的部分。上下文收窄和权限收窄在同一个装配阶段完成。",
       ],
+      snippetId: "06-initial-state",
     },
     {
       id: "independent-loop",
