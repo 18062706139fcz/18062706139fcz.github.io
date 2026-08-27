@@ -12,7 +12,7 @@ import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
 import { CodeExcerpt } from "./code-excerpt";
 import { CommandTrace } from "./command-trace";
-import { HighlightedText } from "./highlighted-text";
+import { RichText } from "./rich-text";
 import { SectionVisual } from "./section-visual";
 import { SystemMap } from "./system-map";
 
@@ -143,7 +143,11 @@ export function BookReader({
                   <h2>{section.title}</h2>
                   {leadParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-lead-${paragraphIndex}`}>
-                      <HighlightedText highlights={section.highlights} text={paragraph} />
+                      <RichText
+                        highlights={section.highlights}
+                        terms={chapter.proseTerms}
+                        text={paragraph}
+                      />
                     </p>
                   ))}
                   {section.visual ? <SectionVisual visual={section.visual} /> : null}
@@ -157,13 +161,19 @@ export function BookReader({
                   ) : null}
                   {followupParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-followup-${paragraphIndex}`}>
-                      <HighlightedText highlights={section.highlights} text={paragraph} />
+                      <RichText
+                        highlights={section.highlights}
+                        terms={chapter.proseTerms}
+                        text={paragraph}
+                      />
                     </p>
                   ))}
                   {section.bullets ? (
                     <ul>
                       {section.bullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
+                        <li key={bullet}>
+                          <RichText terms={chapter.proseTerms} text={bullet} />
+                        </li>
                       ))}
                     </ul>
                   ) : null}

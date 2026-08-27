@@ -27,6 +27,18 @@ const chapter: BookChapter = {
   },
   map: ["教学命令", "Thread + Run", "模型 + 工具", "sales-review.md"],
   englishMap: ["User goal", "Lead agent", "Extensible capabilities", "Durable output"],
+  proseTerms: [
+    "thread.submit",
+    "/runs/stream",
+    "start_run",
+    "run_agent",
+    "agent.astream",
+    "RunRecord",
+    "ThreadState",
+    "Artifact",
+    "RunContext",
+    "Sandbox",
+  ],
   snippets: [
     {
       id: "01-sdk-factory",
@@ -55,7 +67,8 @@ const chapter: BookChapter = {
         focus: [
           {
             needle: "    middleware: list[AgentMiddleware] | None = None,",
-            explanation: "工厂把 Middleware 链作为一等输入，说明控制规则属于 Agent 装配而非模型内部。",
+            explanation:
+              "工厂把 Middleware 链作为一等输入，说明控制规则属于 Agent 装配而非模型内部。",
           },
           {
             needle: "    checkpointer: BaseCheckpointSaver | None = None,",
@@ -66,7 +79,8 @@ const chapter: BookChapter = {
             explanation: "子 Agent 运行时拥有独立参数入口，并不是靠 Prompt 临时约定出来的能力。",
           },
         ],
-        conclusion: "DeerFlow 工厂装配模型、工具、Middleware、状态保存和子 Agent 运行时，产物是一张可执行状态图。",
+        conclusion:
+          "DeerFlow 工厂装配模型、工具、Middleware、状态保存和子 Agent 运行时，产物是一张可执行状态图。",
       },
     },
     {
@@ -92,7 +106,8 @@ if should_use_memory_tools(resolved_app_config.memory):
             explanation: "基础工具与额外工具先合并，候选集合来自运行时解析结果而不是全局常量。",
           },
           {
-            needle: "    configured_tools = [tool for tool in configured_tools if tool.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]",
+            needle:
+              "    configured_tools = [tool for tool in configured_tools if tool.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]",
             explanation: "非交互模式会主动移除需要人类参与的工具，运行模式直接收窄能力边界。",
           },
           {
@@ -100,7 +115,8 @@ if should_use_memory_tools(resolved_app_config.memory):
             explanation: "只有配置选择工具式 Memory 时，记忆工具才会在去重后进入授权候选。",
           },
         ],
-        conclusion: "Lead Agent 看到的工具集合由模式、扩展和 Memory 配置共同生成，并非部署中所有工具的全集。",
+        conclusion:
+          "Lead Agent 看到的工具集合由模式、扩展和 Memory 配置共同生成，并非部署中所有工具的全集。",
       },
     },
     {
@@ -126,15 +142,18 @@ if should_use_memory_tools(resolved_app_config.memory):
             explanation: "请求模型拒绝未声明字段，Gateway 先按明确协议校验运行输入。",
           },
           {
-            needle: "    input: dict[str, Any] | None = Field(default=None, description=\"Graph input (e.g. {messages: [...]})\")",
+            needle:
+              '    input: dict[str, Any] | None = Field(default=None, description="Graph input (e.g. {messages: [...]})")',
             explanation: "messages 只是 graph input 的一种内容，并不等于整个 HTTP 请求。",
           },
           {
-            needle: '    metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")',
+            needle:
+              '    metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")',
             explanation: "运行管理元数据与图输入分字段保存，生命周期和消费者并不相同。",
           },
         ],
-        conclusion: "RunCreateRequest 同时承载 Agent 选择、图输入、命令和管理元数据，Gateway 不会把整个请求原样发给模型。",
+        conclusion:
+          "RunCreateRequest 同时承载 Agent 选择、图输入、命令和管理元数据，Gateway 不会把整个请求原样发给模型。",
       },
     },
     {
@@ -177,7 +196,8 @@ class RunContext:
             explanation: "线程存储与 checkpointer 并列，表明它们是不同职责的持久化接口。",
           },
         ],
-        conclusion: "RunContext 聚合 checkpointer、事件和线程存储等基础设施；它供运行代码使用，不是 ThreadState 或模型 Context。",
+        conclusion:
+          "RunContext 聚合 checkpointer、事件和线程存储等基础设施；它供运行代码使用，不是 ThreadState 或模型 Context。",
       },
     },
   ],
@@ -199,9 +219,7 @@ class RunContext:
         "模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。项目把模型外的这套运行系统称为 Harness。它解决的是任务执行问题，不改变模型本身的能力。",
         "命令中的 --thread 指定持续对话，--mode 选择运行配置，--file 引用输入材料，引号中的文字是用户目标。后续章节会分别说明这些输入如何进入真实源码。",
       ],
-      highlights: [
-        "模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。",
-      ],
+      highlights: ["模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。"],
       snippetId: "01-sdk-factory",
       note: "模型选择动作，Harness 负责执行、记录、约束和交付。",
     },

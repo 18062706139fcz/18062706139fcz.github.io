@@ -46,6 +46,11 @@ html[data-book-theme="light"] .book-cover-map {
 }
 
 .deer-book {
+  --book-sans:
+    Inter, "PingFang SC", "Microsoft YaHei", ui-sans-serif, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --book-serif: "Songti SC", "Noto Serif SC", Georgia, serif;
+  --book-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   --book-bg: #0c100e;
   --book-panel: #111714;
   --book-ink: #f0f3eb;
@@ -63,13 +68,7 @@ html[data-book-theme="light"] .book-cover-map {
   min-height: 100vh;
   background: var(--book-bg);
   color: var(--book-ink);
-  font-family:
-    Inter,
-    ui-sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--book-sans);
   font-size: 16px;
   line-height: 1.65;
 }
@@ -663,7 +662,7 @@ html[data-book-theme="light"] .book-cover-map {
 
 .book-article {
   min-width: 0;
-  font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
+  font-family: var(--book-sans);
 }
 
 .book-chapter-hero {
@@ -693,6 +692,7 @@ html[data-book-theme="light"] .book-cover-map {
 .book-chapter-hero h1 {
   position: relative;
   margin: 18px 0 6px;
+  font-family: var(--book-serif);
   font-size: clamp(46px, 6vw, 72px);
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -981,6 +981,7 @@ html[data-book-theme="light"] .book-cover-map {
 
 .book-article > section h2 {
   margin: 9px 0 30px;
+  font-family: var(--book-serif);
   font-size: 31px;
   font-weight: 500;
   line-height: 1.35;
@@ -1008,6 +1009,26 @@ html[data-book-theme="light"] .book-cover-map {
   );
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+.book-inline-code {
+  padding: 0.1em 0.36em;
+  border: 1px solid color-mix(in srgb, #8196ff 22%, transparent);
+  border-radius: 4px;
+  background: rgba(125, 146, 255, 0.13);
+  color: #b9c5ff;
+  box-decoration-break: clone;
+  font-family: var(--book-mono);
+  font-size: 0.84em;
+  font-weight: 520;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+}
+
+html[data-book-theme="light"] .book-inline-code {
+  border-color: rgba(83, 105, 201, 0.16);
+  background: rgba(83, 105, 201, 0.09);
+  color: #4055aa;
 }
 
 .book-article > section ul {
@@ -1628,6 +1649,108 @@ html[data-book-theme="light"] .book-cover-map {
     0 14px 40px rgba(0, 0, 0, 0.06);
 }
 
+.book-source-reading {
+  margin: 38px 0 42px;
+}
+
+.book-source-guide,
+.book-source-conclusion {
+  border: 1px solid var(--book-code-line);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--book-accent-soft) 62%, transparent),
+      transparent 56%
+    ),
+    var(--book-panel);
+  font-family: var(--book-sans);
+}
+
+.book-source-guide {
+  padding: 20px 20px 18px;
+  border-radius: 16px 16px 0 0;
+}
+
+.book-source-guide > span,
+.book-source-conclusion > span {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--book-accent);
+  font-family: var(--book-mono);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.book-source-guide > strong {
+  display: block;
+  color: var(--book-ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.65;
+}
+
+.book-source-guide ol {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-source-guide li {
+  display: grid;
+  grid-template-columns: 38px minmax(110px, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--book-line);
+}
+
+.book-source-guide li > b {
+  color: var(--book-accent);
+  font-family: var(--book-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.book-source-guide li > code {
+  max-width: 220px;
+  color: var(--book-ink);
+  font-family: var(--book-mono);
+  font-size: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.book-article > section .book-source-guide li > p,
+.book-article > section .book-source-conclusion > p {
+  margin: 0;
+  color: var(--book-muted);
+  font-family: var(--book-sans);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.book-source-reading > .book-code {
+  margin: 0;
+  border-top: 0;
+  border-radius: 0;
+}
+
+.book-source-conclusion {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px 20px 18px;
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+}
+
+.book-source-conclusion > span {
+  margin: 3px 0 0;
+}
+
 .book-code figcaption {
   display: flex;
   align-items: center;
@@ -1688,6 +1811,26 @@ html[data-book-theme="light"] .book-cover-map {
   font-size: 12.5px;
   line-height: 1.72;
   tab-size: 4;
+  counter-reset: book-source-line;
+}
+
+.book-code .line {
+  position: relative;
+  display: block;
+  min-height: 1.72em;
+  padding-left: 46px;
+}
+
+.book-code .line::before {
+  position: absolute;
+  left: 0;
+  width: 28px;
+  color: color-mix(in srgb, var(--book-code-comment) 62%, transparent);
+  content: counter(book-source-line);
+  counter-increment: book-source-line;
+  font-size: 10px;
+  text-align: right;
+  user-select: none;
 }
 
 .book-code .shiki span {
@@ -1716,22 +1859,6 @@ html.no-js .book-code .shiki span {
   outline-offset: -2px;
 }
 
-.book-article p > code,
-.book-article li > code {
-  padding: 0.12em 0.38em;
-  border-radius: 4px;
-  background: rgba(125, 146, 255, 0.14);
-  color: #aebdff;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.88em;
-}
-
-html[data-book-theme="light"] .book-article p > code,
-html[data-book-theme="light"] .book-article li > code {
-  background: rgba(83, 105, 201, 0.1);
-  color: #455bb8;
-}
-
 .book-code.is-compact {
   margin: 0;
 }
@@ -1742,6 +1869,14 @@ html[data-book-theme="light"] .book-article li > code {
   font-size: 11px;
   line-height: 1.65;
   white-space: pre;
+}
+
+.book-code.is-compact .line {
+  padding-left: 0;
+}
+
+.book-code.is-compact .line::before {
+  content: none;
 }
 
 .book-mobile-toc-layer {
@@ -1967,6 +2102,36 @@ html[data-book-theme="light"] .book-article li > code {
 }
 
 @media (max-width: 560px) {
+  .book-source-guide {
+    padding: 17px 15px 15px;
+  }
+
+  .book-source-guide li {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 6px 8px;
+  }
+
+  .book-source-guide li > code,
+  .book-source-guide li > p {
+    grid-column: 2;
+    max-width: none;
+  }
+
+  .book-source-conclusion {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding: 14px 15px 16px;
+  }
+
+  .book-code pre {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .book-code .line {
+    padding-left: 38px;
+  }
+
   .book-section-visual {
     margin: 30px 0 34px;
     padding: 16px;

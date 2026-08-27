@@ -75,6 +75,7 @@ export type BookChapter = {
   diagram: BookDiagram;
   map: string[];
   englishMap: string[];
+  proseTerms: string[];
   snippets: BookSnippet[];
   sections: BookSection[];
 };

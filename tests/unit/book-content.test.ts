@@ -115,8 +115,7 @@ describe("standalone DeerFlow Book content", () => {
   test("marks a restrained set of exact key phrases in every chapter", () => {
     for (const chapter of chapters) {
       const highlights = chapter.sections.flatMap((section) => {
-        const phrases =
-          (section as typeof section & { highlights?: string[] }).highlights ?? [];
+        const phrases = (section as typeof section & { highlights?: string[] }).highlights ?? [];
         const copy = section.paragraphs.join("\n");
 
         for (const phrase of phrases) {

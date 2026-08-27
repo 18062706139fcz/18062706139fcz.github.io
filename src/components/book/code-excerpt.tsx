@@ -86,7 +86,7 @@ export function CodeExcerpt({
     </figure>
   );
 
-  if (compact || !snippet.guide) return codeCard;
+  if (compact) return codeCard;
 
   return (
     <div className="book-source-reading">

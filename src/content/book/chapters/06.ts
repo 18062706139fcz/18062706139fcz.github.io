@@ -30,6 +30,20 @@ const chapter: BookChapter = {
   },
   map: ["区分四种保存", "召回进入本轮", "完成后捕获", "后端负责持久化"],
   englishMap: ["Transcript", "Checkpoint", "Summary", "Long-term memory"],
+  proseTerms: [
+    "DynamicContextMiddleware",
+    "_get_memory_context",
+    "MemoryManager",
+    "injection_enabled",
+    "MemoryMiddleware",
+    "add_nowait",
+    "DeerMem",
+    "OpenViking",
+    "memory.mode: middleware",
+    "OpenViking MCP",
+    "fail_open",
+    "log_and_drop",
+  ],
   snippets: [
     {
       id: "06-recall",
@@ -56,7 +70,8 @@ return date_reminder, memory_block`,
         question: "长期记忆已经存进后端时，什么条件决定它会不会进入本轮模型请求？",
         focus: [
           {
-            needle: "injection_enabled = self._app_config.memory.injection_enabled if self._app_config else True",
+            needle:
+              "injection_enabled = self._app_config.memory.injection_enabled if self._app_config else True",
             explanation: "召回注入拥有独立开关，后端启用不等于每次运行都自动把记忆送给模型。",
           },
           {
@@ -68,7 +83,8 @@ return date_reminder, memory_block`,
             explanation: "日期提醒与记忆块分开返回，调用方可以用不同消息权限处理两类内容。",
           },
         ],
-        conclusion: "记忆只有在 injection_enabled 开启、身份解析正确且召回成功后，才会作为独立 memory block 进入本轮。",
+        conclusion:
+          "记忆只有在 injection_enabled 开启、身份解析正确且召回成功后，才会作为独立 memory block 进入本轮。",
       },
     },
     {
@@ -99,19 +115,22 @@ def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | 
         question: "Agent 已经生成最终回答后，长期记忆的写入从哪里开始？",
         focus: [
           {
-            needle: "def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | None:",
+            needle:
+              "def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | None:",
             explanation: "捕获入口是 after_agent，明确发生在 Agent 循环已经结束之后。",
           },
           {
             needle: "    add_args = self._resolve_add_args(state, runtime)",
-            explanation: "写入前先统一解析 thread、messages、user 和 trace，缺少必要身份时直接跳过。",
+            explanation:
+              "写入前先统一解析 thread、messages、user 和 trace，缺少必要身份时直接跳过。",
           },
           {
             needle: "    get_memory_manager().add(",
             explanation: "原始消息最终交给当前后端的 add；Middleware 本身不承诺同步持久化完成。",
           },
         ],
-        conclusion: "最终回答完成后，MemoryMiddleware 才解析身份并调用后端 add；回答成功与记忆写入成功因此是两个状态。",
+        conclusion:
+          "最终回答完成后，MemoryMiddleware 才解析身份并调用后端 add；回答成功与记忆写入成功因此是两个状态。",
       },
     },
     {
@@ -146,14 +165,16 @@ def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | 
           },
           {
             needle: "    get_memory_manager().add_nowait(",
-            explanation: "即将退出活跃上下文的消息走 add_nowait，表达需要尽快提交而非普通去抖等待。",
+            explanation:
+              "即将退出活跃上下文的消息走 add_nowait，表达需要尽快提交而非普通去抖等待。",
           },
           {
             needle: "        list(event.messages_to_summarize),",
             explanation: "提交范围正是本次准备压缩的原始消息，而不是摘要完成后的概括文本。",
           },
         ],
-        conclusion: "摘要前 Hook 把待压缩原文交给 add_nowait，减少正常压缩流程中的竞争窗口，但不构成持久化事务。",
+        conclusion:
+          "摘要前 Hook 把待压缩原文交给 add_nowait，减少正常压缩流程中的竞争窗口，但不构成持久化事务。",
       },
     },
     {
@@ -187,11 +208,13 @@ def from_config(
             explanation: "任何非 middleware 配置都会进入拒绝分支，而不是静默退化为另一种行为。",
           },
           {
-            needle: '        raise ValueError("The OpenViking automatic-memory backend supports memory.mode=\'middleware\' only; use OpenViking MCP for explicit model tools")',
+            needle:
+              "        raise ValueError(\"The OpenViking automatic-memory backend supports memory.mode='middleware' only; use OpenViking MCP for explicit model tools\")",
             explanation: "错误直接指出显式模型工具属于 OpenViking MCP，避免混淆两条集成面。",
           },
         ],
-        conclusion: "OpenViking 自动后端只实现 Middleware 式召回与捕获；模型显式操作资源必须配置独立 MCP。",
+        conclusion:
+          "OpenViking 自动后端只实现 Middleware 式召回与捕获；模型显式操作资源必须配置独立 MCP。",
       },
     },
     {
@@ -237,7 +260,8 @@ def from_config(
             explanation: "写入失败只记录并丢弃，说明默认方案没有至少一次投递保证。",
           },
         ],
-        conclusion: "这份配置选择 middleware mode，并把读失败设为降级、写失败设为丢弃；它是 best-effort 记忆而非强一致存储。",
+        conclusion:
+          "这份配置选择 middleware mode，并把读失败设为降级、写失败设为丢弃；它是 best-effort 记忆而非强一致存储。",
       },
     },
   ],

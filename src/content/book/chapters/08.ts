@@ -27,6 +27,20 @@ const chapter: BookChapter = {
   },
   map: ["task tool", "Subagent registry", "Executor loop", "Result back to lead"],
   englishMap: ["Task tool", "Subagent registry", "Executor loop", "Result to lead"],
+  proseTerms: [
+    "task",
+    "description",
+    "prompt",
+    "subagent_type",
+    "SubagentExecutor",
+    "SubagentRegistry",
+    "SubagentConfig",
+    "SandboxState",
+    "ThreadData",
+    "cancel_event",
+    "SubagentResult",
+    "ToolMessage",
+  ],
   snippets: [
     {
       id: "06-task-tool",
@@ -84,19 +98,23 @@ async def task_tool(
         question: "为什么点击取消后，正在执行远程工具的 Sub-agent 可能不会立刻停止？",
         focus: [
           {
-            needle: 'async for chunk in agent.astream(state, config=run_config, context=context, stream_mode="values"):  # type: ignore[arg-type]',
+            needle:
+              'async for chunk in agent.astream(state, config=run_config, context=context, stream_mode="values"):  # type: ignore[arg-type]',
             explanation: "Executor 通过 astream 迭代状态，只有循环重新获得控制权时才能执行检查。",
           },
           {
             needle: "    if result.cancel_event.is_set():",
-            explanation: "取消信号在每个 chunk 边界读取，而不是强制中断工具内部正在等待的系统调用。",
+            explanation:
+              "取消信号在每个 chunk 边界读取，而不是强制中断工具内部正在等待的系统调用。",
           },
           {
             needle: "        return result",
-            explanation: "观察到取消后，Executor 写入 CANCELLED 终态并返回已经结算的 SubagentResult。",
+            explanation:
+              "观察到取消后，Executor 写入 CANCELLED 终态并返回已经结算的 SubagentResult。",
           },
         ],
-        conclusion: "Sub-agent 取消是 astream 边界上的协作式停止；长工具调用要先返回或产出下一个 chunk。",
+        conclusion:
+          "Sub-agent 取消是 astream 边界上的协作式停止；长工具调用要先返回或产出下一个 chunk。",
       },
     },
     {
@@ -140,7 +158,8 @@ overrides = {}`,
             explanation: "找到基础配置后再读取该 Agent 的显式覆盖，而不是粗暴套用所有全局默认值。",
           },
         ],
-        conclusion: "Registry 按内置、自定义、托管配置的顺序解析类型，再应用具名覆盖，最终得到完整 SubagentConfig。",
+        conclusion:
+          "Registry 按内置、自定义、托管配置的顺序解析类型，再应用具名覆盖，最终得到完整 SubagentConfig。",
       },
     },
     {
@@ -165,7 +184,8 @@ state: dict[str, Any] = {
         focus: [
           {
             needle: "messages: list[Any] = []",
-            explanation: "Executor 从空消息列开始构建子任务上下文，没有继承父 Agent 的 transcript。",
+            explanation:
+              "Executor 从空消息列开始构建子任务上下文，没有继承父 Agent 的 transcript。",
           },
           {
             needle: "    messages.append(SystemMessage(content=self._assembled_system_prompt))",
@@ -173,10 +193,12 @@ state: dict[str, Any] = {
           },
           {
             needle: "messages.append(HumanMessage(content=task))",
-            explanation: "随后加入完整 task 作为唯一初始用户任务，需要的事实必须在这里或共享文件中。",
+            explanation:
+              "随后加入完整 task 作为唯一初始用户任务，需要的事实必须在这里或共享文件中。",
           },
         ],
-        conclusion: "子 Agent 以重新装配的 SystemMessage 和自洽 task 开始，父消息历史不会自动复制进独立循环。",
+        conclusion:
+          "子 Agent 以重新装配的 SystemMessage 和自洽 task 开始，父消息历史不会自动复制进独立循环。",
       },
     },
   ],

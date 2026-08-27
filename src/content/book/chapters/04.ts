@@ -30,6 +30,19 @@ const chapter: BookChapter = {
   },
   map: ["准备运行环境", "构造模型请求", "包装工具调用", "结算最终状态"],
   englishMap: ["Thread hooks", "Model wrappers", "Tool wrappers", "Terminal tail"],
+  proseTerms: [
+    "before_agent",
+    "before_model",
+    "wrap_model_call",
+    "wrap_tool_call",
+    "after_model",
+    "after_agent",
+    "ReadBeforeWrite",
+    "ToolProgress",
+    "ToolErrorHandling",
+    "MemoryMiddleware",
+    "ClarificationMiddleware",
+  ],
   snippets: [
     {
       id: "04-runtime-layers",
@@ -60,14 +73,16 @@ thread_hooks.append(SandboxMiddleware(lazy_init=lazy_init))`,
           },
           {
             needle: "    ThreadDataMiddleware(lazy_init=lazy_init),",
-            explanation: "ThreadData 位于线程 hook 起点，后续上传和 Sandbox 才能使用已经解析的目录。",
+            explanation:
+              "ThreadData 位于线程 hook 起点，后续上传和 Sandbox 才能使用已经解析的目录。",
           },
           {
             needle: "thread_hooks.append(SandboxMiddleware(lazy_init=lazy_init))",
             explanation: "Sandbox 在上传处理之后加入，运行环境建立依赖于同一线程的数据边界。",
           },
         ],
-        conclusion: "Middleware 分层表达依赖顺序：外层先清洗，线程 hook 再依次准备目录、上传信息和 Sandbox。",
+        conclusion:
+          "Middleware 分层表达依赖顺序：外层先清洗，线程 hook 再依次准备目录、上传信息和 Sandbox。",
       },
     },
     {
@@ -90,11 +105,13 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
             explanation: "公共 runtime middlewares 先完成装配，动态上下文并不替代它们的职责。",
           },
           {
-            needle: "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
+            needle:
+              "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
             explanation: "日期和可选记忆随后作为单独组件加入，来源与上传、工具绑定保持分离。",
           },
         ],
-        conclusion: "DynamicContext 只在公共链之后补充会变化的上下文；模型最终输入仍由多种 Middleware 共同构造。",
+        conclusion:
+          "DynamicContext 只在公共链之后补充会变化的上下文；模型最终输入仍由多种 Middleware 共同构造。",
       },
     },
     {
@@ -134,7 +151,8 @@ tail.append(ToolErrorHandlingMiddleware(app_config=app_config))`,
             explanation: "ToolErrorHandling 最后加入内层，把异常或结果转换后再交回外层进度组件。",
           },
         ],
-        conclusion: "工具 wrapper 的列表前项包住后项；Progress 位于 ErrorHandling 外层，才能观察标准化后的成功或失败。",
+        conclusion:
+          "工具 wrapper 的列表前项包住后项；Progress 位于 ErrorHandling 外层，才能观察标准化后的成功或失败。",
       },
     },
     {
@@ -159,11 +177,13 @@ else:
             explanation: "条件首先判断是否由模型显式调用记忆工具，工具式路径不会默认被动写入。",
           },
           {
-            needle: "    if backend_requires_passive_writes_in_tool_mode(resolved_app_config.memory.manager_class):",
+            needle:
+              "    if backend_requires_passive_writes_in_tool_mode(resolved_app_config.memory.manager_class):",
             explanation: "只有后端明确声明需要被动捕获时，tool mode 才额外保留 MemoryMiddleware。",
           },
         ],
-        conclusion: "Memory mode 决定由模型主动调用工具还是由生命周期被动捕获；后端能力只在明确条件下改变默认装配。",
+        conclusion:
+          "Memory mode 决定由模型主动调用工具还是由生命周期被动捕获；后端能力只在明确条件下改变默认装配。",
       },
     },
     {
@@ -195,10 +215,12 @@ middlewares.append(ClarificationMiddleware())`,
         focus: [
           {
             needle: "middlewares.append(TerminalResponseMiddleware())",
-            explanation: "TerminalResponse 较早注册，因此在逆序 after_model 链中较晚看到清理后的消息。",
+            explanation:
+              "TerminalResponse 较早注册，因此在逆序 after_model 链中较晚看到清理后的消息。",
           },
           {
-            needle: "    middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))",
+            needle:
+              "    middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))",
             explanation: "Safety 较后注册，会先清除安全终止响应里不应继续执行的 tool calls。",
           },
           {
@@ -206,7 +228,8 @@ middlewares.append(ClarificationMiddleware())`,
             explanation: "Clarification 固定在尾部，使澄清中断在预期的最外层收尾位置处理。",
           },
         ],
-        conclusion: "after_model 逆序派发使后注册的 Safety 先执行；注册位置本身就是终态行为的一部分。",
+        conclusion:
+          "after_model 逆序派发使后注册的 Safety 先执行；注册位置本身就是终态行为的一部分。",
       },
     },
   ],
@@ -229,10 +252,7 @@ middlewares.append(ClarificationMiddleware())`,
         "DeerFlow 没有固定不变的中间件清单。基础 builder 组装输入清洗、工具结果预算、线程目录、上传和 Sandbox；Lead builder 再根据模型能力、plan mode、Memory mode、MCP 延迟发现、循环限制、token budget 和扩展配置追加组件。",
         "调试时先问两个问题：异常发生在模型之前、工具周围还是最终回答之后？相关组件这次是否真的被条件启用？这比从几十个类名里猜一个更有效。",
       ],
-      highlights: [
-        "列表顺序会改变行为。",
-        "after_model 则按注册顺序的逆序执行。",
-      ],
+      highlights: ["列表顺序会改变行为。", "after_model 则按注册顺序的逆序执行。"],
       snippetId: "04-runtime-layers",
     },
     {

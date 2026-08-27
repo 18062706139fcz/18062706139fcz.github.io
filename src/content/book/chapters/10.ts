@@ -27,6 +27,21 @@ const chapter: BookChapter = {
   },
   map: ["图状态", "管理事实", "事件历史", "实时连接"],
   englishMap: ["Run input", "Checkpoint", "Run record", "Ordered events"],
+  proseTerms: [
+    "Checkpoint",
+    "RunRecord",
+    "RunEventStore",
+    "StreamBridge",
+    "run_id",
+    "owner_worker_id",
+    "lease_expires_at",
+    "MemoryStreamBridge",
+    "RedisStreamBridge",
+    "Last-Event-ID",
+    "StreamGap",
+    "claim_for_takeover",
+    "agent.astream",
+  ],
   snippets: [
     {
       id: "08-run-journal",
@@ -61,7 +76,8 @@ const chapter: BookChapter = {
             explanation: "Journal 把整理后的观察写入独立事件存储，不把实时 Bridge 当作长期历史库。",
           },
         ],
-        conclusion: "RunJournal 用两个标识确定事件归属，并通过 RunEventStore 保存可查询历史；实时推送是另一条通道。",
+        conclusion:
+          "RunJournal 用两个标识确定事件归属，并通过 RunEventStore 保存可查询历史；实时推送是另一条通道。",
       },
     },
     {
@@ -80,11 +96,13 @@ async def make_checkpointer(app_config: AppConfig | None = None) -> AsyncIterato
             explanation: "异步上下文管理器把连接建立、schema 准备和退出清理放进同一生命周期。",
           },
           {
-            needle: "async def make_checkpointer(app_config: AppConfig | None = None) -> AsyncIterator[Checkpointer]:",
+            needle:
+              "async def make_checkpointer(app_config: AppConfig | None = None) -> AsyncIterator[Checkpointer]:",
             explanation: "工厂根据 AppConfig 选择并产出 Checkpointer，调用方依赖统一异步接口。",
           },
         ],
-        conclusion: "make_checkpointer 在应用生命周期内管理共享后端资源，Run 只使用产出的 Checkpointer 而不重复开连接。",
+        conclusion:
+          "make_checkpointer 在应用生命周期内管理共享后端资源，Run 只使用产出的 Checkpointer 而不重复开连接。",
       },
     },
     {
@@ -120,7 +138,8 @@ async def list_events(
             explanation: "持久查询使用整数 seq 翻页；Bridge 的字符串事件 id 属于另一套协议。",
           },
         ],
-        conclusion: "RunEventStore 以 thread/run 和整数 seq 查询持久历史；Last-Event-ID 只定位当前 StreamBridge 的重放位置。",
+        conclusion:
+          "RunEventStore 以 thread/run 和整数 seq 查询持久历史；Last-Event-ID 只定位当前 StreamBridge 的重放位置。",
       },
     },
     {
@@ -161,11 +180,14 @@ class RunRecord:
             explanation: "asyncio task 是进程内对象，worker 退出后无法由数据库记录自动重建。",
           },
           {
-            needle: "    abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)",
-            explanation: "本地取消事件同样依附 owner 进程，跨 worker 取消还需要持久请求和租约协议。",
+            needle:
+              "    abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)",
+            explanation:
+              "本地取消事件同样依附 owner 进程，跨 worker 取消还需要持久请求和租约协议。",
           },
         ],
-        conclusion: "RunRecord 混合管理字段与进程内执行句柄；判断存活必须结合 owner 租约，而不能只读 status。",
+        conclusion:
+          "RunRecord 混合管理字段与进程内执行句柄；判断存活必须结合 owner 租约，而不能只读 status。",
       },
     },
     {
@@ -212,7 +234,8 @@ if config.type == "redis":
             explanation: "Redis 分支提供跨 Gateway 进程的共享实时流和带 TTL 的短期重放。",
           },
         ],
-        conclusion: "MemoryStreamBridge 服务单进程实时传输，RedisStreamBridge 服务跨进程交付；两者都不替代持久事件库。",
+        conclusion:
+          "MemoryStreamBridge 服务单进程实时传输，RedisStreamBridge 服务跨进程交付；两者都不替代持久事件库。",
       },
     },
   ],

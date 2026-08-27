@@ -26,6 +26,20 @@ const chapter: BookChapter = {
   },
   map: ["uploads", "workspace", "outputs", "ThreadState.artifacts"],
   englishMap: ["Thread id", "Sandbox provider", "Virtual workspace", "Files and commands"],
+  proseTerms: [
+    "uploads",
+    "workspace",
+    "outputs",
+    "/mnt/user-data/outputs",
+    "ThreadState.artifacts",
+    "present_files",
+    "SandboxProvider",
+    "sandbox_id",
+    "lazy_init",
+    "ToolMessage",
+    "Artifact API",
+    "thread.values.artifacts",
+  ],
   snippets: [
     {
       id: "07-sandbox-interface",
@@ -68,7 +82,8 @@ const chapter: BookChapter = {
             explanation: "命令执行是最小能力之一，但接口本身没有声明进程位于容器还是宿主机。",
           },
         ],
-        conclusion: "Sandbox 统一 id 与执行接口；实际隔离强度由 provider 实现决定，不能从抽象类名称推断。",
+        conclusion:
+          "Sandbox 统一 id 与执行接口；实际隔离强度由 provider 实现决定，不能从抽象类名称推断。",
       },
     },
     {
@@ -98,7 +113,8 @@ const chapter: BookChapter = {
             explanation: "状态层只接收可序列化 id，provider 客户端和进程句柄继续留在服务层。",
           },
         ],
-        conclusion: "SandboxProvider 按用户和线程获取环境，再把稳定 sandbox_id 写回运行状态供后续工具复用。",
+        conclusion:
+          "SandboxProvider 按用户和线程获取环境，再把稳定 sandbox_id 写回运行状态供后续工具复用。",
       },
     },
     {
@@ -122,11 +138,13 @@ return Command(
             explanation: "规范化路径写入 artifacts，由 reducer 合并去重并供前端稳定读取。",
           },
           {
-            needle: '        "messages": [ToolMessage("Successfully presented files", tool_call_id=tool_call_id)],',
+            needle:
+              '        "messages": [ToolMessage("Successfully presented files", tool_call_id=tool_call_id)],',
             explanation: "同一个 Command 还写入配对 ToolMessage，让模型知道本次登记已经成功。",
           },
         ],
-        conclusion: "present_files 同时更新结构化 artifacts 和模型消息；磁盘文件只有经过这一步才成为可交付事实。",
+        conclusion:
+          "present_files 同时更新结构化 artifacts 和模型消息；磁盘文件只有经过这一步才成为可交付事实。",
       },
     },
     {
@@ -158,7 +176,8 @@ return Command(
             explanation: "命中父目录 segment 时由工具代码确定性拒绝，即使模型坚持调用也无法越界。",
           },
         ],
-        conclusion: "路径遍历防护在执行层规范化并逐段检查输入；安全边界不依赖 Prompt 是否被模型遵守。",
+        conclusion:
+          "路径遍历防护在执行层规范化并逐段检查输入；安全边界不依赖 Prompt 是否被模型遵守。",
       },
     },
     {
@@ -191,11 +210,13 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
             explanation: "下载地址同时要求绝对虚拟路径和 threadId，保留每次读取的线程归属检查。",
           },
           {
-            needle: "  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/artifacts${encodeArtifactPath(absolutePath)}`;",
+            needle:
+              "  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/artifacts${encodeArtifactPath(absolutePath)}`;",
             explanation: "路径与线程标识分别编码后交给 Artifact API，而不是直接暴露宿主文件地址。",
           },
         ],
-        conclusion: "前端只消费已登记 artifacts，并通过 threadId 构造受控 API 地址；ToolMessage 和目录扫描都不是交付接口。",
+        conclusion:
+          "前端只消费已登记 artifacts，并通过 threadId 构造受控 API 地址；ToolMessage 和目录扫描都不是交付接口。",
       },
     },
   ],

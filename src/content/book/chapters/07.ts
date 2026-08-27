@@ -27,6 +27,18 @@ const chapter: BookChapter = {
   },
   map: ["Skill metadata", "Tool discovery", "Policy filter", "ToolMessage"],
   englishMap: ["Skill metadata", "Tool discovery", "Policy filter", "Tool result"],
+  proseTerms: [
+    "read_file",
+    "write_file",
+    "ToolMessage",
+    "BaseTool",
+    "allowed-tools",
+    "SKILL.md",
+    "deferred tools",
+    "tool_search",
+    "DeferredToolFilterMiddleware",
+    "GraphBubbleUp",
+  ],
   snippets: [
     {
       id: "05-load-tools",
@@ -59,7 +71,8 @@ const chapter: BookChapter = {
             explanation: "最终列表依赖应用配置，工具发现与权限边界可以随部署策略变化。",
           },
         ],
-        conclusion: "get_available_tools 根据工具组、MCP 开关、模型和应用配置生成 BaseTool 列表，而不是返回固定全集。",
+        conclusion:
+          "get_available_tools 根据工具组、MCP 开关、模型和应用配置生成 BaseTool 列表，而不是返回固定全集。",
       },
     },
     {
@@ -76,7 +89,8 @@ front_matter_text = front_matter_match.group(1)`,
         question: "Skill 为什么需要严格的 frontmatter 边界，而不能把任意 Markdown 当成技能？",
         focus: [
           {
-            needle: 'front_matter_match = re.match(r"^---\\s*\\n(.*?)\\n---\\s*\\n?", content, re.DOTALL)',
+            needle:
+              'front_matter_match = re.match(r"^---\\s*\\n(.*?)\\n---\\s*\\n?", content, re.DOTALL)',
             explanation: "解析器只接受文档开头由分隔线包围的元数据块，入口格式具有确定边界。",
           },
           {
@@ -88,7 +102,8 @@ front_matter_text = front_matter_match.group(1)`,
             explanation: "后续类型化解析只使用捕获的元数据区域，正文仍作为操作方法单独处理。",
           },
         ],
-        conclusion: "Skill 解析先验证稳定的元数据入口；不符合格式的 Markdown 不会被静默当成可发现技能。",
+        conclusion:
+          "Skill 解析先验证稳定的元数据入口；不符合格式的 Markdown 不会被静默当成可发现技能。",
       },
     },
     {
@@ -115,7 +130,8 @@ front_matter_text = front_matter_match.group(1)`,
             explanation: "过滤器根据当前 ThreadState 计算尚未提升的 deferred 工具名称。",
           },
           {
-            needle: '    active = [t for t in request.tools if getattr(t, "name", None) not in hide]',
+            needle:
+              '    active = [t for t in request.tools if getattr(t, "name", None) not in hide]',
             explanation: "模型请求只保留常驻工具和已经提升的能力，其余 schema 暂时移除。",
           },
           {
@@ -123,7 +139,8 @@ front_matter_text = front_matter_match.group(1)`,
             explanation: "过滤通过新的 ModelRequest 生效，不会删除运行时工具目录中的真实能力。",
           },
         ],
-        conclusion: "Deferred 发现改变的是本轮 provider 请求携带的 schema；工具仍存在于目录，提升后才能进入模型可见列表。",
+        conclusion:
+          "Deferred 发现改变的是本轮 provider 请求携带的 schema；工具仍存在于目录，提升后才能进入模型可见列表。",
       },
     },
     {
@@ -157,7 +174,8 @@ return normalize_tool_result(self._maybe_stamp(result, request))`,
             explanation: "成功结果也统一加元数据并标准化，让外层 Middleware 使用同一结果契约。",
           },
         ],
-        conclusion: "控制流异常继续上抛，普通异常返回错误 ToolMessage，正常结果则标准化；三种路径不能混成一个字符串。",
+        conclusion:
+          "控制流异常继续上抛，普通异常返回错误 ToolMessage，正常结果则标准化；三种路径不能混成一个字符串。",
       },
     },
   ],

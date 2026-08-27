@@ -141,7 +141,7 @@ test.describe("standalone DeerFlow Book", () => {
 
     await page.getByRole("button", { name: "切换为浅色模式" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
-    expect((await keyPoint.evaluate((node) => getComputedStyle(node).backgroundImage))).not.toBe(
+    expect(await keyPoint.evaluate((node) => getComputedStyle(node).backgroundImage)).not.toBe(
       "none",
     );
 

@@ -26,6 +26,18 @@ const chapter: BookChapter = {
   },
   map: ["用户目标", "模型判断", "工具观察", "新的状态"],
   englishMap: ["Runtime config", "Middleware chain", "Model and tools", "Thread state"],
+  proseTerms: [
+    "run_agent",
+    "Lead Agent",
+    "RunnableConfig",
+    "create_agent",
+    "AIMessage",
+    "ToolMessage",
+    "ThreadState",
+    "SandboxState",
+    "read_file",
+    "recursion limit",
+  ],
   snippets: [
     {
       id: "03-model-resolution",
@@ -43,7 +55,8 @@ return default_model_name`,
         question: "一次 Run 指定不存在的模型名称时，运行时如何决定继续还是失败？",
         focus: [
           {
-            needle: "if requested_model_name and app_config.get_model_config(requested_model_name):",
+            needle:
+              "if requested_model_name and app_config.get_model_config(requested_model_name):",
             explanation: "只有名称能在 AppConfig 中解析到真实配置时，运行时才直接采用请求值。",
           },
           {
@@ -51,7 +64,8 @@ return default_model_name`,
             explanation: "未知名称在记录告警后落回默认模型，让后续装配仍使用一项有效配置。",
           },
         ],
-        conclusion: "模型解析先验证具名配置；未知名称回退默认值，而完全没有默认配置则需要在更早的配置边界处理。",
+        conclusion:
+          "模型解析先验证具名配置；未知名称回退默认值，而完全没有默认配置则需要在更早的配置边界处理。",
       },
     },
     {
@@ -79,7 +93,8 @@ return default_model_name`,
             explanation: "随后用 runtime context 更新同名键，因此新边界的值拥有更高优先级。",
           },
         ],
-        conclusion: "运行配置以 configurable 为兼容底座，再由 context 覆盖；迁移过程有明确而可预测的优先级。",
+        conclusion:
+          "运行配置以 configurable 为兼容底座，再由 context 覆盖；迁移过程有明确而可预测的优先级。",
       },
     },
     {
@@ -103,11 +118,13 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
             explanation: "Lead Agent 先构造公共运行链，线程、Sandbox 和工具边界已经在其中确定。",
           },
           {
-            needle: "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
+            needle:
+              "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
             explanation: "动态上下文作为独立组件追加，只负责本次会话会变化的信息注入。",
           },
         ],
-        conclusion: "固定系统提示保持可缓存，日期和可选记忆由 DynamicContextMiddleware 在运行边界单独加入。",
+        conclusion:
+          "固定系统提示保持可缓存，日期和可选记忆由 DynamicContextMiddleware 在运行边界单独加入。",
       },
     },
     {
@@ -135,7 +152,8 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
         focus: [
           {
             needle: "class ThreadState(AgentState):",
-            explanation: "ThreadState 扩展基础 AgentState，保留 messages 之外的 DeerFlow 运行字段。",
+            explanation:
+              "ThreadState 扩展基础 AgentState，保留 messages 之外的 DeerFlow 运行字段。",
           },
           {
             needle: "    artifacts: Annotated[list[str], merge_artifacts]",
@@ -146,7 +164,8 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
             explanation: "委派账本拥有结构化字段，使摘要消息后仍能保存子任务关系。",
           },
         ],
-        conclusion: "ThreadState 把 Sandbox、Artifact、委派和技能引用作为可合并状态保存，模型消息只是其中一部分。",
+        conclusion:
+          "ThreadState 把 Sandbox、Artifact、委派和技能引用作为可合并状态保存，模型消息只是其中一部分。",
       },
     },
   ],
@@ -183,9 +202,7 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
         "模型名称回退只处理请求了未知名称的情况。如果系统没有任何模型配置，_resolve_model_name 会直接抛出 ValueError。前者可以使用默认模型继续运行，后者必须修复部署配置。",
         "思考模式也遵循能力声明。请求可以打开 thinking，但模型若不支持，运行时应降级而不是拼接未经验证的私有参数。DeerFlow 把 supports_thinking 等元数据放在模型配置中，让 UI、Agent 与 provider 使用同一事实来源。",
       ],
-      highlights: [
-        "工具把内容或错误包装成匹配 tool_call_id 的 ToolMessage，再追加到 messages。",
-      ],
+      highlights: ["工具把内容或错误包装成匹配 tool_call_id 的 ToolMessage，再追加到 messages。"],
       snippetId: "03-model-resolution",
     },
     {
@@ -225,7 +242,9 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
         "异常停止包括 provider 错误、安全 finish reason、工具异常和沙箱故障。DeerFlow 尽量把可恢复错误变成模型可见的 ToolMessage，让下一轮修正；无法恢复的错误才终止 Run，并把机器可读状态与人能理解的解释一起送入事件流。",
         "判断一次停止是否正确，不能只看最后一句回复。还要看 Run 状态、最后 checkpoint、是否存在未配对 tool call、Artifact 是否登记，以及终止事件是否送达。Lead Agent 的职责在最后一条 AIMessage 之后仍然继续，直到 Harness 完成结算。",
       ],
-      highlights: ["最普通的停止是模型返回不含工具调用的最终消息。图没有下一条工具边，Run 进入结算。"],
+      highlights: [
+        "最普通的停止是模型返回不含工具调用的最终消息。图没有下一条工具边，Run 进入结算。",
+      ],
       note: "模型决定我还要不要调用工具；Harness 决定这次运行还能不能继续。两种停止权必须同时存在。",
     },
     {

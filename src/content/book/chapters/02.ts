@@ -27,6 +27,18 @@ const chapter: BookChapter = {
   },
   map: ["thread.submit", "start_run", "run_agent", "StreamBridge"],
   englishMap: ["Gateway", "Run manager", "Agent graph", "Durable state"],
+  proseTerms: [
+    "thread.submit",
+    "HumanMessage",
+    "start_run",
+    "RunRecord",
+    "asyncio task",
+    "SSE",
+    "checkpoint_id",
+    "RunnableConfig.metadata",
+    "stream_mode",
+    "Last-Event-ID",
+  ],
   snippets: [
     {
       id: "02-stream-endpoint",
@@ -80,7 +92,8 @@ async def create_run(thread_id: ThreadId, body: RunCreateRequest, request: Reque
             explanation: "返回值由 RunRecord 转换而来，响应内容描述运行身份和管理状态。",
           },
         ],
-        conclusion: "这个接口创建并返回 RunRecord；HTTP 200 表示运行已受理，不表示后台 task 已经完成。",
+        conclusion:
+          "这个接口创建并返回 RunRecord；HTTP 200 表示运行已受理，不表示后台 task 已经完成。",
       },
     },
     {
@@ -103,7 +116,8 @@ async for chunk in agent.astream(input_payload, config=stream_config, stream_mod
         question: "Worker 怎样把 Agent 图的每个结果交给前端，同时响应取消？",
         focus: [
           {
-            needle: "async for chunk in agent.astream(input_payload, config=stream_config, stream_mode=single_mode):",
+            needle:
+              "async for chunk in agent.astream(input_payload, config=stream_config, stream_mode=single_mode):",
             explanation: "Worker 在异步循环中持续取得 Agent 图输出，而不是一次等待最终文本。",
           },
           {
@@ -115,7 +129,8 @@ async for chunk in agent.astream(input_payload, config=stream_config, stream_mod
             explanation: "序列化后的 chunk 按 run_id 发布到 StreamBridge，供独立 SSE 消费者读取。",
           },
         ],
-        conclusion: "Agent 图负责产生 chunk，Worker 负责检查取消并发布事件；SSE 只消费 Bridge 中的结果。",
+        conclusion:
+          "Agent 图负责产生 chunk，Worker 负责检查取消并发布事件；SSE 只消费 Bridge 中的结果。",
       },
     },
     {
@@ -153,7 +168,8 @@ async def put(
             explanation: "存储层自动分配 seq 并返回完整记录，调用方不用自行维护持久历史顺序。",
           },
         ],
-        conclusion: "RunEventStore 用 thread_id 确定会话范围、用 run_id 确定执行范围，并用 seq 维护查询顺序。",
+        conclusion:
+          "RunEventStore 用 thread_id 确定会话范围、用 run_id 确定执行范围，并用 seq 维护查询顺序。",
       },
     },
   ],
