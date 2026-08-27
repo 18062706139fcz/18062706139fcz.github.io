@@ -6,7 +6,7 @@
 
 ## 方案选择
 
-采用 Next.js App Router 的根级 `template.tsx` 作为路由重挂载边界，在每次路径变化时重新播放纯 CSS 入场动画。动画由正文整体的 240ms 淡入与 8px 位移回位，以及 320ms 的顶部细线扫过组成。
+采用 Next.js App Router 的根级客户端 `template.tsx`，以 `usePathname()` 的结果作为路由容器 key，保证每次路径变化都会创建新的动画边界。动画由正文网格的 240ms 淡入与 8px 位移回位，以及 320ms 的顶部细线扫过组成；固定定位控件不放在带 transform 的动画祖先中。
 
 不启用 Next.js 实验性的 React View Transition 集成；该功能当前仍被官方标为实验性，不值得为本书的简单转场引入升级风险。也不拦截链接或延迟导航，因此浏览器历史、预取、外链和无 JavaScript 行为保持原样。
 
@@ -17,10 +17,11 @@
 - 滚动观察器只更新目录高亮，不写入地址栏，避免旧章节 hash 覆盖路由切换；点击目录仍使用原生 hash。
 - 动画只使用 `opacity` 与 `transform`，避免布局抖动。
 - `prefers-reduced-motion: reduce` 时禁用所有新增动画。
-- 动画层不阻挡点击，不影响 sticky header、复制、固定源码或滚动恢复。
+- 动画结束后不保留 transform，不阻挡点击，也不影响 sticky/fixed 控件、复制、固定源码或滚动恢复。
 
 ## 验证
 
-- E2E 检查章节导航后新的路由动画容器出现，并具有非 `none` 动画。
+- E2E 监听章节导航后的真实 `animationstart`，避免只检查静态 CSS 声明造成误判。
+- E2E 滚动页面后检查阅读进度条和移动目录仍固定在视口。
 - E2E 在 reduced-motion 上下文中检查动画时长被压缩到近零。
 - 继续运行格式、类型、单测、完整 E2E 和生产静态构建。

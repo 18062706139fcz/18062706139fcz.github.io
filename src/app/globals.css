@@ -67,7 +67,13 @@ html[data-book-theme="light"] .book-cover-map {
 .book-route-transition {
   position: relative;
   min-height: 100vh;
-  animation: book-route-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.book-route-transition .book-cover-hero,
+.book-route-transition .book-chapter-index,
+.book-route-transition .book-reader-grid,
+.book-route-transition .book-summary-layout {
+  animation: book-route-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .book-route-transition::before {
@@ -1073,7 +1079,10 @@ html[data-book-theme="light"] .book-article li > code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .book-route-transition,
+  .book-route-transition .book-cover-hero,
+  .book-route-transition .book-chapter-index,
+  .book-route-transition .book-reader-grid,
+  .book-route-transition .book-summary-layout,
   .book-route-transition::before {
     animation-duration: 0.01ms !important;
   }

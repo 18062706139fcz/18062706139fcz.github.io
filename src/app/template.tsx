@@ -1,3 +1,12 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
 export default function BookTemplate({ children }: { children: React.ReactNode }) {
-  return <div className="book-route-transition">{children}</div>;
+  const pathname = usePathname();
+  return (
+    <div className="book-route-transition" key={pathname}>
+      {children}
+    </div>
+  );
 }

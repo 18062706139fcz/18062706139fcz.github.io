@@ -4,7 +4,7 @@
 
 **Goal:** Add a restrained route-enter transition to every DeerFlow Book page without changing navigation semantics or accessibility.
 
-**Architecture:** A root App Router template provides a DOM boundary that remounts on navigation. CSS attached to that boundary animates opacity, vertical position, and a decorative progress sweep; the existing reduced-motion media query disables it.
+**Architecture:** A client root template keys its DOM boundary by `usePathname()` so it remounts on every route change. CSS animates only non-fixed content grids plus a decorative progress sweep; the existing reduced-motion media query disables both.
 
 **Tech Stack:** Next.js 16 App Router, React 19, CSS animations, Playwright.
 
@@ -21,25 +21,30 @@
 
 - [ ] **Step 1: Write the failing route-navigation test**
 
-Add a Playwright test that opens chapter 02, follows the next-chapter link, verifies chapter 03, and checks the new `.book-route-transition` boundary has a non-`none` animation name and a duration between 200ms and 400ms.
+Add a Playwright test that opens chapter 02, starts recording `animationstart` events, follows the next-chapter link, verifies chapter 03, and requires a new `book-route-enter` event after navigation.
 
 ```ts
 test("animates route changes without delaying chapter navigation", async ({ page }) => {
   await page.goto("/chapter/02");
+  await page.evaluate(() => {
+    const animationNames: string[] = [];
+    document.addEventListener("animationstart", (event) =>
+      animationNames.push(event.animationName),
+    );
+    Object.assign(window, { __bookRouteAnimations: animationNames });
+  });
   await page.getByRole("link", { name: /^下一章 · 03 Lead Agent$/ }).click();
   await expect(page).toHaveURL(/\/chapter\/03\/?$/);
   await expect(page.getByRole("heading", { name: "Lead Agent", exact: true })).toBeVisible();
-
-  const animation = await page.locator(".book-route-transition").evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      duration: Number.parseFloat(style.animationDuration) * 1000,
-      name: style.animationName,
-    };
-  });
-  expect(animation.name).not.toBe("none");
-  expect(animation.duration).toBeGreaterThanOrEqual(200);
-  expect(animation.duration).toBeLessThanOrEqual(400);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { __bookRouteAnimations?: string[] }).__bookRouteAnimations ??
+          [],
+      ),
+    )
+    .toContain("book-route-enter");
 });
 ```
 
@@ -54,8 +59,17 @@ Expected: FAIL because `.book-route-transition` does not exist.
 Create `src/app/template.tsx`:
 
 ```tsx
+"use client";
+
+import { usePathname } from "next/navigation";
+
 export default function BookTemplate({ children }: { children: React.ReactNode }) {
-  return <div className="book-route-transition">{children}</div>;
+  const pathname = usePathname();
+  return (
+    <div className="book-route-transition" key={pathname}>
+      {children}
+    </div>
+  );
 }
 ```
 
@@ -69,7 +83,13 @@ Add keyframes and styles to `src/app/globals.css`:
 .book-route-transition {
   position: relative;
   min-height: 100vh;
-  animation: book-route-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.book-route-transition .book-cover-hero,
+.book-route-transition .book-chapter-index,
+.book-route-transition .book-reader-grid,
+.book-route-transition .book-summary-layout {
+  animation: book-route-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .book-route-transition::before {
@@ -112,7 +132,7 @@ Add keyframes and styles to `src/app/globals.css`:
 }
 ```
 
-Extend the existing reduced-motion rule with `animation-duration: 0.01ms !important` for the transition boundary and its pseudo-element.
+Extend the existing reduced-motion rule with `animation-duration: 0.01ms !important` for each animated content grid and the sweep pseudo-element.
 
 - [ ] **Step 5: Run the focused test and confirm GREEN**
 
@@ -120,9 +140,9 @@ Run: `pnpm playwright test tests/e2e/book.spec.ts --grep "animates route changes
 
 Expected: PASS.
 
-- [ ] **Step 6: Add and verify the reduced-motion test**
+- [ ] **Step 6: Add and verify fixed-position and reduced-motion tests**
 
-Create a Playwright context with `reducedMotion: "reduce"`, open a chapter, and assert both transition animations have durations no greater than 1ms.
+After a chapter transition, scroll a 320px viewport to 1200px and assert the progress bar remains at its computed fixed top while the opened mobile contents layer remains at viewport top `0`. Then create a Playwright context with `reducedMotion: "reduce"`, open a chapter, and assert both transition animations have durations no greater than 1ms.
 
 Run: `pnpm playwright test tests/e2e/book.spec.ts --grep "reduced motion"`
 

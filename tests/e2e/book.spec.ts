@@ -60,21 +60,49 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("animates route changes without delaying chapter navigation", async ({ page }) => {
     await page.goto("/chapter/02");
+    await page.evaluate(() => {
+      const animationNames: string[] = [];
+      document.addEventListener("animationstart", (event) =>
+        animationNames.push(event.animationName),
+      );
+      Object.assign(window, { __bookRouteAnimations: animationNames });
+    });
     await page.getByRole("link", { name: /^下一章 · 03 Lead Agent$/ }).click();
 
     await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Lead Agent", exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as typeof window & { __bookRouteAnimations?: string[] })
+              .__bookRouteAnimations ?? [],
+        ),
+      )
+      .toContain("book-route-enter");
+  });
 
-    const animation = await page.locator(".book-route-transition").evaluate((element) => {
+  test("keeps fixed reading controls anchored after a route transition", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/chapter/02");
+    await page.getByRole("link", { name: /^下一章 · 03 Lead Agent$/ }).click();
+    await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
+
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    const progressPosition = await page.locator(".book-progress").evaluate((element) => {
       const style = getComputedStyle(element);
       return {
-        duration: Number.parseFloat(style.animationDuration) * 1000,
-        name: style.animationName,
+        expectedTop: Number.parseFloat(style.top),
+        renderedTop: Math.round(element.getBoundingClientRect().top),
       };
     });
-    expect(animation.name).not.toBe("none");
-    expect(animation.duration).toBeGreaterThanOrEqual(200);
-    expect(animation.duration).toBeLessThanOrEqual(400);
+    expect(progressPosition.renderedTop).toBe(progressPosition.expectedTop);
+
+    await page.getByRole("button", { name: "打开本章目录" }).click();
+    const layerTop = await page
+      .getByTestId("mobile-toc")
+      .evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    expect(layerTop).toBe(0);
   });
 
   test("disables page transition motion when reduced motion is requested", async ({ browser }) => {
@@ -83,7 +111,7 @@ test.describe("standalone DeerFlow Book", () => {
     await page.goto("/chapter/02");
 
     const durations = await page.locator(".book-route-transition").evaluate((element) => {
-      const route = getComputedStyle(element);
+      const route = getComputedStyle(element.querySelector(".book-reader-grid")!);
       const sweep = getComputedStyle(element, "::before");
       return [route.animationDuration, sweep.animationDuration].map(
         (duration) => Number.parseFloat(duration) * 1000,
