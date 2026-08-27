@@ -4,18 +4,6 @@ export type BookSnippet = {
   label: string;
   sourceUrl: string;
   code: string;
-  guide: BookSourceGuide;
-};
-
-export type BookSourceFocus = {
-  needle: string;
-  explanation: string;
-};
-
-export type BookSourceGuide = {
-  question: string;
-  focus: BookSourceFocus[];
-  conclusion: string;
 };
 
 export type HighlightedSnippetMap = Record<string, string>;
@@ -52,11 +40,6 @@ export type BookSectionVisual = {
   caption: string;
 };
 
-export type BookSourceBridge = {
-  setup: string;
-  takeaway: string;
-};
-
 type BookSectionBase = {
   id: string;
   title: string;
@@ -65,6 +48,8 @@ type BookSectionBase = {
   highlights?: string[];
   bullets?: string[];
   note?: string;
+  level?: 2 | 3;
+  aside?: boolean;
   visual?: BookSectionVisual;
   visualAfterSnippet?: boolean;
 };
@@ -73,12 +58,10 @@ export type BookSection =
   | (BookSectionBase & {
       snippetId: string;
       snippetAfterParagraph: number;
-      sourceBridge: BookSourceBridge;
     })
   | (BookSectionBase & {
       snippetId?: never;
       snippetAfterParagraph?: never;
-      sourceBridge?: never;
     });
 
 export type BookChapter = {

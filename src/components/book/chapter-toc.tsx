@@ -63,7 +63,13 @@ export function ChapterToc({ activeId, mobile = false, onClose, sections }: Chap
   const links = sections.map((section, index) => (
     <a
       aria-current={activeId === section.id ? "location" : undefined}
-      className={activeId === section.id ? "is-active" : undefined}
+      className={[
+        activeId === section.id ? "is-active" : "",
+        section.level === 3 ? "is-nested" : "",
+        section.aside ? "is-aside" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       href={`#${section.id}`}
       key={section.id}
       onClick={onClose}

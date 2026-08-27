@@ -108,6 +108,7 @@ export function BookReader({
       </a>
       <BookHeader
         chapter={chapter.slug}
+        lastChapter={chapters.at(-1)?.slug ?? chapter.slug}
         contentsEnabled={language === "zh"}
         language={language}
         onOpenContents={() => setMobileContentsOpen(true)}
@@ -145,9 +146,13 @@ export function BookReader({
                 ? section.paragraphs.slice(snippetAfterParagraph)
                 : [];
               return (
-                <section id={section.id} key={section.id}>
+                <section
+                  className={section.aside ? "book-section-aside" : undefined}
+                  id={section.id}
+                  key={section.id}
+                >
                   {section.eyebrow ? <span className="book-eyebrow">{section.eyebrow}</span> : null}
-                  <h2>{section.title}</h2>
+                  {section.level === 3 ? <h3>{section.title}</h3> : <h2>{section.title}</h2>}
                   {leadParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-lead-${paragraphIndex}`}>
                       <RichText
@@ -160,15 +165,6 @@ export function BookReader({
                   {section.visual && !section.visualAfterSnippet ? (
                     <SectionVisual visual={section.visual} />
                   ) : null}
-                  {snippet && section.sourceBridge ? (
-                    <p data-source-bridge="setup">
-                      <RichText
-                        highlights={section.highlights}
-                        terms={chapter.proseTerms}
-                        text={section.sourceBridge.setup}
-                      />
-                    </p>
-                  ) : null}
                   {snippet ? (
                     <CodeExcerpt
                       highlightedCode={highlightedSnippets[snippet.id]}
@@ -176,15 +172,6 @@ export function BookReader({
                       onPin={() => togglePinned(snippet.id)}
                       snippet={snippet}
                     />
-                  ) : null}
-                  {snippet && section.sourceBridge ? (
-                    <p data-source-bridge="takeaway">
-                      <RichText
-                        highlights={section.highlights}
-                        terms={chapter.proseTerms}
-                        text={section.sourceBridge.takeaway}
-                      />
-                    </p>
                   ) : null}
                   {followupParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-followup-${paragraphIndex}`}>
@@ -246,7 +233,7 @@ function ChineseHero({ chapter }: { chapter: BookChapter }) {
   return (
     <header className="book-chapter-hero">
       <span className="book-hero-number">{chapter.slug}</span>
-      <p>第 {Number(chapter.slug)} 章</p>
+      <p>{chapter.slug === "00" ? "导读" : `第 ${Number(chapter.slug)} 章`}</p>
       <h1>{chapter.title}</h1>
       <h2>{chapter.subtitle}</h2>
       <p className="book-chapter-dek">{chapter.dek}</p>

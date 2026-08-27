@@ -1,326 +1,192 @@
 import type { BookChapter } from "../types";
 import { teachingCommandTrace } from "../teaching-command";
+import { selectSourceExcerpts } from "./source-excerpts";
 
 const chapter: BookChapter = {
   slug: "01",
-  title: "DeerFlow 如何执行一项任务",
-  subtitle: "从教学命令到 Run、Agent 与 Artifact",
-  dek: "本章用一条教学命令标出任务的四项输入：Thread、运行模式、附件和目标。随后把它对应到真实的 Web/API 调用，说明 DeerFlow 为什么需要 Run、Agent 循环、Middleware、Sandbox 和 Artifact。",
+  title: "DeerFlow 是什么",
+  subtitle: "先从一项做不完的任务，建立最小运行模型",
+  dek: "假设你已经有一个能调用大模型的函数。现在用户上传 sales-notes.pdf，要求补充调研并生成 sales-review.md。顺着这项任务缺少的能力往下看，DeerFlow 的边界会比一串模块名清楚得多。",
   englishTitle: "What DeerFlow Is",
   englishSummary:
-    "DeerFlow is an open-source super-agent harness rather than a fixed research workflow. This chapter maps the product surface to the runtime underneath it: a lead agent, middleware, tools and skills, sub-agents, a sandbox, persistence, and streaming delivery.",
+    "A language model can draft text, but a long-running research task also needs an execution loop, managed runs, durable state, tools, a sandbox, and an explicit artifact boundary. This chapter builds that mental model from one concrete report task.",
   commandTrace: teachingCommandTrace(
-    "任务输入：一条教学命令对应哪些真实对象",
-    "教学命令 → thread.submit → POST /runs/stream → start_run → run_agent → agent.astream",
+    "先只看任务承诺：读附件、补充调研、生成文件",
+    "本章不追调用栈，只建立 Run、状态、工具、Sandbox 与 Artifact 的关系",
   ),
   diagram: {
-    title: "从任务输入到可下载报告",
-    caption:
-      "教学命令用于集中展示输入；真实系统通过 Run、Agent、Sandbox 和 Artifact 完成执行与交付。",
+    title: "一项任务怎样变成可管理的执行",
+    caption: "模型负责判断和生成；Harness 把它放进一套可以运行、观察、恢复和交付的结构里。",
     kind: "layers",
     steps: [
-      { label: "入口", detail: "保存附件、消息与 Thread" },
-      { label: "运行", detail: "创建 Run 并向页面报告进度" },
-      { label: "决策", detail: "Lead Agent 在模型与工具之间循环" },
-      { label: "交付", detail: "Sandbox 写文件，Artifact 暴露结果" },
+      { label: "Goal", detail: "分析销售下滑" },
+      { label: "Agent loop", detail: "模型与工具反复协作" },
+      { label: "Runtime", detail: "Run、状态与事件" },
+      { label: "Delivery", detail: "Sandbox 文件成为 Artifact" },
     ],
   },
-  map: ["教学命令", "Thread + Run", "模型 + 工具", "sales-review.md"],
-  englishMap: ["User goal", "Lead agent", "Extensible capabilities", "Durable output"],
+  map: ["一项具体任务", "Agent 与 Harness", "Run 与 ThreadState", "Sandbox 与 Artifact"],
+  englishMap: ["Concrete task", "Agent and harness", "Run and state", "Sandbox and artifact"],
   proseTerms: [
-    "thread.submit",
-    "/runs/stream",
-    "start_run",
-    "run_agent",
-    "agent.astream",
+    "sales-notes.pdf",
+    "sales-review.md",
+    "Agent",
+    "Harness",
+    "Run",
     "RunRecord",
     "ThreadState",
-    "Artifact",
     "RunContext",
+    "Middleware",
     "Sandbox",
+    "Artifact",
+    "present_files",
+    "create_deerflow_agent",
+    "RunCreateRequest",
+    "execute_command",
   ],
-  snippets: [
-    {
-      id: "01-sdk-factory",
-      language: "python",
-      label: "agents/factory.py · create_deerflow_agent",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/factory.py",
-      code: `def create_deerflow_agent(
-    model: BaseChatModel,
-    tools: list[BaseTool] | None = None,
-    *,
-    system_prompt: str | None = None,
-    middleware: list[AgentMiddleware] | None = None,
-    features: RuntimeFeatures | None = None,
-    extra_middleware: list[AgentMiddleware] | None = None,
-    plan_mode: bool = False,
-    state_schema: type | None = None,
-    checkpoint_channel_mode: CheckpointChannelMode = "full",
-    checkpoint_snapshot_frequency: int | None = None,
-    checkpointer: BaseCheckpointSaver | None = None,
-    name: str = "default",
-    subagent_runtime: SubagentRuntime | None = None,
-) -> CompiledStateGraph:`,
-      guide: {
-        question: "为什么 DeerFlow 的 Agent 工厂不只是接收一个模型和一段 Prompt？",
-        focus: [
-          {
-            needle: "    middleware: list[AgentMiddleware] | None = None,",
-            explanation:
-              "工厂把 Middleware 链作为一等输入，说明控制规则属于 Agent 装配而非模型内部。",
-          },
-          {
-            needle: "    checkpointer: BaseCheckpointSaver | None = None,",
-            explanation: "checkpointer 同样在构造期注入，使图状态保存成为运行时能力的一部分。",
-          },
-          {
-            needle: "    subagent_runtime: SubagentRuntime | None = None,",
-            explanation: "子 Agent 运行时拥有独立参数入口，并不是靠 Prompt 临时约定出来的能力。",
-          },
-        ],
-        conclusion:
-          "DeerFlow 工厂装配模型、工具、Middleware、状态保存和子 Agent 运行时，产物是一张可执行状态图。",
-      },
-    },
-    {
-      id: "01-agent-factory",
-      language: "python",
-      label: "lead_agent/agent.py · tool assembly",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
-      code: `raw_tools = get_available_tools(model_name=model_name, groups=agent_config.tool_groups if agent_config else None, subagent_enabled=subagent_enabled, app_config=resolved_app_config)
-configured_tools = raw_tools + extra_tools
-if non_interactive:
-    configured_tools = [tool for tool in configured_tools if tool.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]
-authorization_candidates = [*configured_tools]
-if skill_setup.describe_skill_tool:
-    authorization_candidates.append(skill_setup.describe_skill_tool)
-if should_use_memory_tools(resolved_app_config.memory):
-    _append_memory_tools_without_name_conflicts(authorization_candidates)`,
-      guide: {
-        question: "Lead Agent 的可用工具为什么会随本次运行配置发生变化？",
-        focus: [
-          {
-            needle: "configured_tools = raw_tools + extra_tools",
-            explanation: "基础工具与额外工具先合并，候选集合来自运行时解析结果而不是全局常量。",
-          },
-          {
-            needle:
-              "    configured_tools = [tool for tool in configured_tools if tool.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]",
-            explanation: "非交互模式会主动移除需要人类参与的工具，运行模式直接收窄能力边界。",
-          },
-          {
-            needle: "    _append_memory_tools_without_name_conflicts(authorization_candidates)",
-            explanation: "只有配置选择工具式 Memory 时，记忆工具才会在去重后进入授权候选。",
-          },
-        ],
-        conclusion:
-          "Lead Agent 看到的工具集合由模式、扩展和 Memory 配置共同生成，并非部署中所有工具的全集。",
-      },
-    },
-    {
-      id: "01-run-request",
-      language: "python",
-      label: "gateway/routers/thread_runs.py · RunCreateRequest",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/app/gateway/run_models.py",
-      code: `class RunCreateRequest(BaseModel):
-    """Validated run request used by both HTTP and internal launch paths."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    assistant_id: str | None = Field(default=None, description="Agent / assistant to use")
-    input: dict[str, Any] | None = Field(default=None, description="Graph input (e.g. {messages: [...]})")
-    command: dict[str, Any] | None = Field(default=None, description="LangGraph Command")
-    metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")`,
-      guide: {
-        question: "Gateway 创建 Run 时接收的是模型消息，还是完整的运行请求？",
-        focus: [
-          {
-            needle: '    model_config = ConfigDict(extra="forbid")',
-            explanation: "请求模型拒绝未声明字段，Gateway 先按明确协议校验运行输入。",
-          },
-          {
-            needle:
-              '    input: dict[str, Any] | None = Field(default=None, description="Graph input (e.g. {messages: [...]})")',
-            explanation: "messages 只是 graph input 的一种内容，并不等于整个 HTTP 请求。",
-          },
-          {
-            needle:
-              '    metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")',
-            explanation: "运行管理元数据与图输入分字段保存，生命周期和消费者并不相同。",
-          },
-        ],
-        conclusion:
-          "RunCreateRequest 同时承载 Agent 选择、图输入、命令和管理元数据，Gateway 不会把整个请求原样发给模型。",
-      },
-    },
-    {
-      id: "01-run-context",
-      language: "python",
-      label: "runtime/runs/worker.py · RunContext",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/runs/worker.py",
-      code: `@dataclass(frozen=True)
-class RunContext:
-    """Infrastructure dependencies for a single agent run.
-
-    Groups checkpointer, store, and persistence-related singletons so that
-    \`\`run_agent\`\` (and any future callers) receive one object instead of a
-    growing list of keyword arguments.
-    """
-
-    checkpointer: Any
-    store: Any | None = field(default=None)
-    event_store: Any | None = field(default=None)
-    run_events_config: Any | None = field(default=None)
-    thread_store: Any | None = field(default=None)
-    mcp_task_repo: Any | None = field(default=None)
-    app_config: AppConfig | None = field(default=None)
-    extensions: Any | None = field(default=None)
-    checkpoint_channel_mode: CheckpointChannelMode = "full"`,
-      guide: {
-        question: "RunContext 保存的是 Agent 状态，还是执行代码依赖的基础设施？",
-        focus: [
-          {
-            needle: "@dataclass(frozen=True)",
-            explanation: "RunContext 是不可变依赖容器，用来稳定传递一次运行所需的服务对象。",
-          },
-          {
-            needle: "    event_store: Any | None = field(default=None)",
-            explanation: "事件存储以服务依赖出现，不会因为存在于 context 就进入模型消息。",
-          },
-          {
-            needle: "    thread_store: Any | None = field(default=None)",
-            explanation: "线程存储与 checkpointer 并列，表明它们是不同职责的持久化接口。",
-          },
-        ],
-        conclusion:
-          "RunContext 聚合 checkpointer、事件和线程存储等基础设施；它供运行代码使用，不是 ThreadState 或模型 Context。",
-      },
-    },
-  ],
+  snippets: selectSourceExcerpts([
+    "agent-factory",
+    "run-request",
+    "thread-state",
+    "run-context",
+    "sandbox-interface",
+  ]),
   sections: [
     {
-      id: "the-scene",
-      title: "用一条教学命令标出任务输入",
-      eyebrow: "任务输入",
+      id: "start-with-task",
+      title: "先别谈架构，看看用户到底要什么",
+      eyebrow: "起点",
+      paragraphs: [
+        "用户上传 sales-notes.pdf，里面是销售团队的访谈记录。他希望系统找出销售额下滑的主要原因，必要时上网核对行业数据，最后生成 sales-review.md。这个要求看起来像一句普通提示词，实际包含了读取附件、规划调查、调用搜索工具、整理证据、写入文件和交付下载地址。",
+        "如果只调用一次大模型，输入只能是当时塞进上下文的文字，输出也只是一段响应。模型可以写出一篇像报告的文本，却不知道文件位于哪里，不能自行决定什么时候检索，也没有一个可靠位置保存中间结论。请求中断以后，更没有 run_id 让系统继续查询这项工作。",
+        "因此，本章不从目录结构开始，而是从缺口开始：每当这项任务多出一个要求，我们才引入一个概念。读到最后，DeerFlow 不再是一堆陌生名词，而是一层套在模型外面的运行结构。",
+      ],
+      highlights: ["每当这项任务多出一个要求，我们才引入一个概念。"],
+    },
+    {
+      id: "model-to-agent",
+      title: "第一次升级：让模型能够反复使用工具",
+      eyebrow: "Agent",
+      snippetId: "agent-factory",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "agent-loop",
+        title: "Agent 不是一次回答，而是一段循环",
+        caption: "模型判断下一步；工具改变外部世界；结果回到状态，直到模型认为任务完成。",
+      },
+      paragraphs: [
+        "最小的 Agent 可以理解为一个循环：把目标和当前状态交给模型，模型或者直接回答，或者选择一个工具；工具结果写回消息，模型再判断下一步。为了完成报告，它可能先读附件，再搜索市场数据，然后写草稿，最后检查输出文件。",
+        "DeerFlow 的 Agent 工厂没有只接收 model。它还要接收 tools、middleware、state_schema 和 checkpointer，因为一次可运行的 Agent 需要知道能做什么、每一步怎样被拦截、状态长什么样，以及状态怎样保存。先看函数签名，不必急着理解每个参数。",
+        "create_deerflow_agent 返回的不是一段最终文字，而是 CompiledStateGraph。model 提供推理，tools 提供动作，middleware 包住模型与工具调用，state_schema 规定共享状态，checkpointer 负责图状态的持久化。它们共同组成循环，但职责没有揉成一个大类。",
+        "这也解释了 DeerFlow 为什么自称 Super Agent Harness。Agent 是会判断下一步的执行循环；Harness 是把循环装配起来并提供运行条件的外壳。DeerFlow 的价值主要在后者：让同一套 Agent 能被网页启动、被事件流观察、在 Sandbox 里工作，并把结果变成用户可见的 Artifact。",
+      ],
+    },
+    {
+      id: "why-run",
+      title: "第二次升级：一次执行要有自己的身份",
+      eyebrow: "Run",
+      snippetId: "run-request",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "Agent 循环可能运行几分钟，浏览器连接却随时会刷新或断开。如果执行只属于那条 HTTP 连接，页面一关，系统就很难回答“刚才的报告还在跑吗”“能不能取消”“失败发生在哪一步”。因此 DeerFlow 在真正调用模型之前，先创建一条 Run。",
+        "Run 是一次执行，不是一段对话。相同 thread 可以先运行一次生成初稿，再运行一次按新数据修订；它们共享对话背景，却应该有不同的 run_id、状态、开始时间和事件。Gateway 用 RunCreateRequest 把启动一次执行所需的数据收在一起。",
+        "RunCreateRequest 里的 input 是图输入，command 用于继续或控制 LangGraph，metadata 保存随 Run 查询的附加信息。请求通过校验后，系统会建立 RunRecord，再把执行交给 worker。客户端拿到记录只代表任务已经受理，并不代表 sales-review.md 已经生成。",
+        "把 Run 和连接分开以后，查询、取消、重连才有稳定目标。SSE 可以观察一条 Run，普通接口也可以只创建 Run；两种入口最终管理的是同一种执行，而不是两套 Agent。第 02 章会沿这条路径看到 start_run 和 worker。",
+      ],
+    },
+    {
+      id: "thread-and-state",
+      title: "第三次升级：把任务中的工作事实集中起来",
+      eyebrow: "State",
+      snippetId: "thread-state",
+      snippetAfterParagraph: 2,
       visual: {
         kind: "system",
-        title: "从教学命令到 DeerFlow 运行边界",
+        title: "DeerFlow 的最小系统地图",
         caption:
-          "入口先创建 Run，Agent runtime 再调用模型、Middleware 和工具；文件、图状态与运行记录分别保存。",
+          "Gateway 管理 Run，Agent 读写 ThreadState，工具在 Sandbox 中产生文件，present_files 把路径登记为 Artifact。",
       },
+      visualAfterSnippet: true,
       paragraphs: [
-        '全书使用同一个例子：deerflow --thread sales-review --mode ultra --file sales-notes.pdf "分析销售下滑并生成 sales-review.md"。它集中列出了 thread、模式、附件和目标，便于后续章节逐项跟踪。',
-        "这不是 DeerFlow 已发布的 CLI，不能直接复制执行。在真实产品中，用户会在网页里选择模式、上传文件并发送消息；嵌入式应用也可以调用 DeerFlowClient。这里的命令只是一种教学记法。",
-        "它对应的真实主链是：thread.submit → POST /runs/stream → start_run → run_agent → agent.astream。前端先把文字、附件和 context 交给 Gateway；Gateway 创建 Run；worker 再执行 Agent 图。第 2 章会把这条链拆开，因此这里不要把教学命令误认成底层真的调用了 shell。",
-        "模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。项目把模型外的这套运行系统称为 Harness。它解决的是任务执行问题，不改变模型本身的能力。",
-        "命令中的 --thread 指定持续对话，--mode 选择运行配置，--file 引用输入材料，引号中的文字是用户目标。后续章节会分别说明这些输入如何进入真实源码。",
+        "一条 Run 需要读写很多东西：消息、附件、待办、子任务、摘要和准备交付的文件。若每个 Middleware 和工具都各存一份，很快会出现彼此不一致的状态。DeerFlow 因而让 Agent 图围绕 ThreadState 工作。",
+        "ThreadState 可以把它理解成“这个 thread 中，Agent 当前能看到并继续修改的业务状态”。它继承消息状态，同时增加 Sandbox、artifacts、todos、goal、uploaded_files、delegations 等字段。字段旁边的 reducer 决定新结果怎样与旧值合并。",
+        "ThreadState 中的 artifacts 只是已登记的文件路径列表，uploaded_files 是用户带入的附件，delegations 记录 Sub-agent 委派，summary_text 保存压缩后的上下文。它们共同描述 sales-review 线程的工作进展，但不负责创建数据库连接或事件后端。",
+        "这里要区分 thread 与 Run。thread 是连续工作空间，允许多次执行共享消息和工作状态；Run 是其中一次有起止时间的尝试。用户要求修改报告时，通常是在同一个 thread 里再建一条 Run，而不是把上一条 Run 神奇地重新打开。",
       ],
-      highlights: ["模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。"],
-      snippetId: "01-sdk-factory",
+    },
+    {
+      id: "run-context-aside",
+      title: "插叙：业务状态之外，还有本次运行的基础设施",
+      eyebrow: "RunContext",
+      level: 3,
+      aside: true,
+      snippetId: "run-context",
       snippetAfterParagraph: 2,
-      sourceBridge: {
-        setup:
-          "教学命令只是入口记号，真正决定 DeerFlow 能做什么的是 Agent 工厂。先看 create_deerflow_agent 的参数：它究竟只接收模型，还是同时接收运行任务所需的工程依赖？",
-        takeaway:
-          "函数签名把 provider、checkpointer、store、middlewares 和 runtime features 一并交给工厂，返回的是已装配的 Agent 图，而不是一段模型文字。这正是教学命令随后会进入 Run 与 Harness 主链的原因。",
-      },
-      note: "模型选择动作，Harness 负责执行、记录、约束和交付。",
+      paragraphs: [
+        "刚才的主线停在 ThreadState：它保存 Agent 正在处理的事实。但 worker 执行一条 Run 时还需要 checkpointer、event_store、thread_store 和应用配置。把这些对象也塞进 ThreadState，会让可持久化业务数据和进程内依赖混在一起。",
+        "DeerFlow 用 RunContext 收拢这类基础设施。它是 frozen dataclass，表示一条执行开始时已经确定的运行依赖；它不等于模型会反复读写的图状态。",
+        "RunContext 中的 checkpointer 保存 LangGraph 检查点，event_store 保存可查询的运行事件，thread_store 读写 thread 资料，app_config 提供本次装配需要的配置。ThreadState 回答“任务做到哪了”，RunContext 回答“这次运行靠哪些后端完成”。",
+        "把这两个概念分开，后面会容易很多：Memory 写回用户经验时需要运行身份，StreamBridge 发布事件时需要 run_id，但这些都不应该变成报告正文的一部分。插叙到这里结束，主线回到 Agent 怎样接触文件和外部世界。",
+      ],
     },
     {
-      id: "one-call-versus-job",
-      title: "模型调用与 Agent 任务的区别",
-      eyebrow: "执行模型",
+      id: "middleware-role",
+      title: "Middleware 负责横切规则，不替模型做决定",
+      eyebrow: "Middleware",
       paragraphs: [
-        "一次普通聊天调用很简单：把消息发给模型，等待一段文字，连接结束，事情也结束。销售复盘却可能经历读取文件、发现缺口、搜索资料、比较数据、写初稿、检查引用、改稿和保存文件。每一步都可能产生新的观察，模型必须看到观察后再决定下一步，无法在第一次请求前把整个路径写死。",
-        "Agent 循环允许模型根据中间结果继续决策。模型返回工具调用，工具执行搜索或文件操作，再把结果作为消息交回模型。DeerFlow 的 Lead Agent 把 model、tools、middleware 和 state_schema 组装进这个循环。",
-        "循环中每一步的输入输出都不同。模型收到用户目标和当前消息，可能先请求 read_file；工具返回文件内容或错误；模型读取新结果后再决定是否搜索、写文件或结束。销售复盘的步骤由运行时决策产生，并未硬编码成固定流程。",
-        "如果任务只是计算一个已知表格中的同比变化，普通函数或一次模型调用通常足够。任务需要多次读取、搜索、判断和文件交付时，Run 状态、事件与工具边界才有实际价值。",
+        "随着任务变长，很多规则会同时影响模型与工具：调用前补充动态上下文，长对话时摘要，工具失败时转换错误，写文件前要求先读取，执行后捕获 Memory。若把这些规则逐个写进每个工具，主循环会被重复逻辑淹没。",
+        "Middleware 是包在 Agent 生命周期和调用边界上的规则层。它可以在模型调用前修改上下文，在工具调用外记录进度和处理异常，也可以在 Agent 完成后安排记忆写入。它改变“这一步怎样执行”，但不负责决定“下一步该搜索还是写报告”；后一个判断仍由模型和状态共同完成。",
+        "顺序也有意义。一个外层 Middleware 可以观察内层工具调用的整个过程，错误处理层则需要先把失败变成统一结果。第 02 章走到 agent.astream 内部时，会专门停下来查看实际装配顺序；现在只需记住，它是 Harness 插入工程规则的接缝。",
       ],
-      snippetId: "01-agent-factory",
+    },
+    {
+      id: "sandbox-boundary",
+      title: "第四次升级：让工具在明确的文件边界内工作",
+      eyebrow: "Sandbox",
+      snippetId: "sandbox-interface",
       snippetAfterParagraph: 2,
-      sourceBridge: {
-        setup:
-          "“组装进循环”还不够具体：模型本轮能看见哪些工具，必须由运行配置决定。下面沿 Lead Agent 工厂检查工具集合如何从全量列表变成本次 Run 的 final_tools。",
-        takeaway:
-          "源码先按 enabled_tools 和 Agent 配置筛选工具，再把动态发现结果合入 final_tools。由此可见，工具循环的动作空间不是写死的；同一个模型在不同 Run 中可能获得不同能力边界。",
+      visual: {
+        kind: "filesystem",
+        title: "文件从输入到交付的三个位置",
+        caption:
+          "附件进入 uploads，工具在 workspace 中处理，最终文件写入 outputs；只有登记后才成为页面里的 Artifact。",
       },
-    },
-    {
-      id: "three-visible-objects",
-      title: "Thread、Run 和 Artifact",
-      eyebrow: "核心对象",
       paragraphs: [
-        "Thread 保存一段持续对话及其线程状态。Run 表示这段对话中的一次执行：首次生成报告是一条 Run，用户追加条件后的修改是另一条 Run。Artifact 是已经登记并提供给用户的输出文件，例如 sales-review.md。",
-        "三者的生命周期不同。关闭网页后，Thread 仍应能被重新打开；某条 Run 可能已经 success、error 或 interrupted；Artifact 则可能在报告生成后继续下载和引用。如果只保存一串消息，系统很难回答“这次执行是否还在跑”“这份文件属于哪次工作”“上一次失败有没有写到一半”。",
-        "RunCreateRequest 表明 Gateway 接收的是运行请求。assistant_id 选择 Agent 配置，input 承载图输入，metadata 保存运行管理信息。请求到达后先创建 Run，模型调用发生在后续 worker 执行阶段。",
-        "Artifact 也不是聊天里出现一个路径就自动成立。第 7 章会看到，文件先由工具写入 outputs，再通过 present_files 更新 ThreadState.artifacts，前端才有稳定的预览或下载入口。磁盘文件是执行事实，Artifact 是交付事实；把两者分开，系统才能拒绝把临时文件或上传原件误当成最终结果。",
+        "报告任务不能只在消息里完成。Agent 要读取 sales-notes.pdf，可能运行脚本清洗数据，还要把最终内容写到 /mnt/user-data/outputs/sales-review.md。直接让工具使用 Gateway 主机的任意文件系统既危险，也无法适配本地、容器或远程执行环境。",
+        "Sandbox 提供统一边界。上层工具不必知道底下是本地目录、容器还是远程服务，只通过约定接口执行命令和访问文件。",
+        "抽象类 Sandbox 暴露 id 和 execute_command 等能力。execute_command 接收 command、env 与 timeout，而具体 provider 决定命令在哪里运行。thread 可以绑定稳定的 sandbox_id，使多条 Run 继续看到同一工作区；安全策略和资源限制也可以留在 provider 层实现。",
+        "需要注意，Sandbox 解决的是“代码在哪里运行、文件写到哪里”，不是“用户看到了什么”。sales-review.md 即使已经存在于 outputs，前端也不会因为扫描磁盘就自动把它当成结果。这里还差最后一道显式交付边界。",
       ],
-      highlights: ["磁盘文件是执行事实，Artifact 是交付事实"],
-      snippetId: "01-run-request",
-      snippetAfterParagraph: 2,
-      sourceBridge: {
-        setup:
-          "Thread、Run 与 Artifact 分开之后，还要确认入口到底创建哪一个对象。查看 RunCreateRequest，可以直接判断 Gateway 收到的是一条聊天消息，还是包含执行选择的完整运行请求。",
-        takeaway:
-          "类型定义把 assistant_id、input、config、context 与 metadata 分开承载。Gateway 因而先据此建立 Run；input 中的消息只是图输入的一部分，模型调用要等 worker 接手后才发生。",
-      },
+      highlights: ["Sandbox 解决的是“代码在哪里运行、文件写到哪里”，不是“用户看到了什么”。"],
     },
     {
-      id: "state-snapshot",
-      title: "一次运行保存哪些状态",
-      eyebrow: "状态",
+      id: "artifact-boundary",
+      title: "Artifact 是交付记录，不是磁盘文件的别名",
+      eyebrow: "Artifact",
       paragraphs: [
-        "发送前，浏览器手里只有目标文本、附件引用和一个 thread_id。Run 创建后，运行层多出 run_id、pending 或 running 状态、配置与元数据。Agent 工作时，图状态继续增加 AIMessage、ToolMessage、待办和 Artifact 列表。报告写完后，outputs 目录里才出现 sales-review.md，Run 最终进入终态。",
-        "四类状态回答不同问题：Thread 标识持续对话；RunRecord 记录一次执行的所有者、时间和状态；ThreadState 保存图继续计算所需的数据；Artifact 列出已经交付的输出。它们通过标识符关联，但并非同一份记录。",
-        "RunContext 把 checkpointer、store、event_store、thread_store 和 app_config 组合为一次运行所需的基础设施依赖。它供 run_agent 和 Agent 图使用，不会进入模型消息，也不属于 RunRecord 的状态字段。",
-        "判断一份数据属于哪一层，可以检查三个问题：由谁写入、保存多久、由谁读取。RunContext 供执行代码使用，ThreadState 供图节点使用，消息供模型使用，RunRecord 供管理接口使用。",
-      ],
-      snippetId: "01-run-context",
-      snippetAfterParagraph: 2,
-      sourceBridge: {
-        setup:
-          "这些状态名称容易混在一起。要确定 RunContext 属于哪一层，最直接的方法是看它实际保存的字段：是 messages 与 artifacts，还是执行代码要使用的存储和配置对象？",
-        takeaway:
-          "RunContext 聚合 checkpointer、事件存储、线程存储和 app_config，说明它是 run_agent 的基础设施容器。它不会发给模型，也不替代 ThreadState 或用于查询状态的 RunRecord。",
-      },
-    },
-    {
-      id: "failure-scene",
-      title: "为什么 Run 不能依附于 HTTP 连接",
-      eyebrow: "故障处理",
-      paragraphs: [
-        "想象一个更短的实现：收到请求后直接 await 模型循环，等 sales-review.md 写完再返回。演示时可能成功，但只要浏览器刷新、代理超时或进程重启，调用方就只看到连接断了。系统没有独立 run_id，无法可靠回答工作是否仍在继续，也没有统一位置接受停止请求。",
-        "更麻烦的是部分成功。搜索已经花了五分钟，报告也写到一半，但 HTTP 连接在最后一步断开。没有 RunRecord，管理接口不知道这次工作存在过；没有事件出口，页面无法区分“正在慢慢执行”和“早已死掉”；没有输出登记，磁盘上即便留下文件，用户也未必能找到。",
-        "DeerFlow 先创建 Run，再把 Agent 交给后台 task，正是为了拆开“请求是否还连着”和“工作是否存在”两件事。不过固定 commit 也有边界：活跃 asyncio task 与 abort_event 仍是当前进程内对象，持久化 RunRecord 不会自动变成跨 worker 的执行租约。这一点在第 8 章会展开。",
-        "排查时可以按层检查：入口没有创建 Run，检查 Gateway；Run 存在但没有事件，检查 worker 和 StreamBridge；Run 成功但没有报告，检查 Sandbox 和 artifacts；状态存在但页面不显示，检查前端事件消费。",
+        "工具完成报告后，要调用 present_files。这个工具校验路径位于允许的输出目录，再把规范化路径写进 ThreadState.artifacts，并返回一条 ToolMessage。页面根据状态里的 Artifact 渲染下载入口，而不是遍历 Sandbox 寻找所有文件。",
+        "这种设计看起来多一步，却把“工作文件”和“交付结果”分开了。脚本缓存、临时 CSV、抓取的网页都可以留在工作区；只有 Agent 明确选择的 sales-review.md 才进入交付列表。权限检查、路径规范化和 UI 展示也因此有了共同边界。",
+        "所以看到磁盘上有文件但页面没有时，不该先怀疑 React。先确认文件位于 outputs，再确认模型是否调用 present_files，最后查看 artifacts 更新是否进入图状态。第 02 章会在真实控制流中打开这段代码。",
       ],
     },
     {
-      id: "counterfactual",
-      title: "Harness 提供哪些工程能力",
-      eyebrow: "能力范围",
+      id: "what-deerflow-is",
+      title: "现在可以给 DeerFlow 下一个不绕的定义",
+      eyebrow: "边界",
       paragraphs: [
-        "如果没有运行层，用户的一次点击和模型的一次调用被绑成同一件事：无法单独列出、等待、停止或审计工作。如果没有工具边界，模型只能描述“我会读取文件”，却不能真的读取 sales-notes.pdf。如果没有 Sandbox，写文件的位置和权限只能靠提示词约定，错误路径会直接触碰宿主环境。",
-        "如果没有 ThreadState 与 checkpoint，下一轮只能依赖不断膨胀的消息文本，工具和中间件无法共享结构化状态。如果没有事件流，长任务只剩一个转圈图标，用户不知道系统是在搜索、写作还是已经失败。如果没有 Artifact 登记，聊天里的一句“报告已生成”也无法证明 sales-review.md 能下载。",
-        "Harness 不保证报告结论正确，也不能改善低质量的外部数据。本地 Sandbox 也不等于容器级隔离。它提供执行结构：允许哪些动作、状态如何保存、失败如何呈现。内容质量仍取决于模型、数据、Skill、工具实现和人工检查。",
-        "DeerFlow 将自己定位为 Super Agent Harness：它接受开放目标，并为长时间、多工具、文件型任务提供运行环境。理解后续模块时，可以检查它具体负责执行、状态、安全还是交付。",
+        "DeerFlow 不是另一个大模型，也不只是提示词集合。它是一套 Super Agent Harness：把模型、工具和 Middleware 装配成 Agent，把每次执行登记成 Run，让 Agent 围绕 ThreadState 工作，为工具提供 Sandbox，并用 Artifact 与事件把结果交回产品界面。",
+        "它也没有替你抹平所有选择。模型供应商可以替换，工具可以增减，Memory 后端可以换成 OpenViking，Sandbox provider 和 StreamBridge 也有不同实现。Harness 提供稳定接缝，具体部署仍要根据可靠性、隔离和成本决定。",
+        "这张地图的重点不在背类名，而在故障时知道问题属于哪一层：模型判断错了，看提示与上下文；工具执行失败，看 Middleware 和 Sandbox；任务查不到，看 RunRecord；文件不能下载，看 present_files 与 Artifact。",
       ],
     },
     {
-      id: "check-understanding",
-      title: "本章小结",
-      eyebrow: "自测",
+      id: "why-not",
+      title: "三个容易混淆的“为什么不”",
+      eyebrow: "小结",
       paragraphs: [
-        "本章区分了模型调用与 Agent 任务，并介绍了 Thread、Run、ThreadState 和 Artifact。可以用下面三个问题检查这些概念是否已经分清。下一章将继续跟踪请求如何创建 Run。",
-      ],
-      bullets: [
-        "模型已经能生成一篇销售报告，为什么系统仍需要 Run、事件和 Sandbox？",
-        "同一个 Thread 里先生成报告、再按新条件修改，为什么应理解成两条 Run？",
-        "sales-review.md 已经存在于磁盘时，为什么它还不一定是用户能看到的 Artifact？",
+        "为什么不直接调用一次模型？因为报告任务包含多轮工具使用、状态变化和文件交付，一次响应没有这些运行语义。为什么不让 Run 属于 SSE 连接？因为页面会断开，而后台执行、查询和取消必须继续拥有稳定身份。",
+        "为什么不把 outputs 里的文件全部当 Artifact？因为工作区里存在中间产物和潜在敏感文件，交付必须是一次显式、可审计的选择。为什么还需要 ThreadState 与 RunContext 两套对象？因为任务事实需要随图演进，基础设施依赖只服务本次执行。",
+        "下一章开始不再增加抽象定义。我们会回到同一条教学命令，从前端 thread.submit 开始，依次经过 RunRecord、run_agent、agent.astream、工具循环和 present_files，直到 sales-review.md 出现在页面上。",
       ],
     },
   ],

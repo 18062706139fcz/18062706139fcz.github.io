@@ -41,39 +41,25 @@ describe("chapter rich text", () => {
     expect(html).not.toContain('<code class="book-inline-code">worker</code>');
   });
 
-  it("marks every code entity in the reported chapter paragraph consistently", () => {
+  it("marks every configuration entity in the OpenViking paragraph consistently", () => {
     const chapter = chapters.find((item) => item.slug === "02")!;
     const text = chapter.sections
       .flatMap((section) => section.paragraphs)
-      .find((paragraph) => paragraph.includes("assistant_id"))!;
+      .find((paragraph) => paragraph.includes("manager_class: openviking"))!;
     const html = renderToStaticMarkup(createElement(RichText, { terms: chapter.proseTerms, text }));
     const expected = [
-      "assistant_id",
-      "input",
-      "config",
-      "context",
-      "metadata",
-      "checkpoint_id",
-      "checkpoint",
-      "stream_mode",
-      "stream_subgraphs",
-      "interrupt_before",
-      "interrupt_after",
-      "on_disconnect",
-      "multitask_strategy",
-      "thread",
-      "namespace",
-      "RunnableConfig",
+      "manager_class",
+      "retrieval.top_k",
+      "score_threshold",
+      "max_injection_chars",
+      "failure_policy.read",
+      "fail_open",
     ];
 
     for (const entity of expected) {
       expect(html, entity).toContain(`<code class="book-inline-code">${entity}</code>`);
     }
-    expect(html).toContain(
-      '<code class="book-inline-code">checkpoint_id</code>/<code class="book-inline-code">checkpoint</code>',
-    );
-    expect(html).not.toContain('<code class="book-inline-code">/checkpoint</code>');
-    expect(html).not.toContain('<code class="book-inline-code">worker</code>');
+    expect(html).not.toContain('failure_<code class="book-inline-code">policy.read</code>');
     expect(html.replace(/<[^>]+>/g, "")).toBe(text);
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 type BookHeaderProps = {
   chapter: string;
+  lastChapter: string;
   language: "en" | "zh";
   theme: "dark" | "light";
   contentsEnabled: boolean;
@@ -14,6 +15,7 @@ type BookHeaderProps = {
 
 export function BookHeader({
   chapter,
+  lastChapter,
   language,
   theme,
   contentsEnabled,
@@ -31,7 +33,9 @@ export function BookHeader({
         <span>DEERFLOW BOOK</span>
       </Link>
       <div className="book-reader-actions">
-        <span className="book-reader-count">{chapter} / 10</span>
+        <span className="book-reader-count">
+          {chapter} / {lastChapter}
+        </span>
         {contentsEnabled ? (
           <button
             aria-label="打开本章目录"

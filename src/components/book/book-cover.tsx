@@ -22,7 +22,7 @@ export function BookCover() {
           <Link
             aria-label="Read English summaries"
             className="book-language-link"
-            href="/en/chapter/01"
+            href="/en/chapter/00"
           >
             EN
           </Link>
@@ -60,7 +60,7 @@ export function BookCover() {
           </p>
           <code className="book-cover-command">$ {teachingCommand}</code>
           <div className="book-cover-cta">
-            <Link className="book-primary-link" href="/chapter/01">
+            <Link className="book-primary-link" href="/chapter/00">
               开始阅读
               <ArrowRight aria-hidden="true" size={17} />
             </Link>
@@ -79,7 +79,7 @@ export function BookCover() {
       <section className="book-chapter-index" aria-labelledby="chapter-index-title">
         <div className="book-index-heading">
           <p>CONTENTS</p>
-          <h2 id="chapter-index-title">十章，拆开同一条命令</h2>
+          <h2 id="chapter-index-title">三章，跟完同一项任务</h2>
         </div>
         <ol className="book-chapter-list">
           {chapters.map((chapter) => (

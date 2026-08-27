@@ -5,8 +5,6 @@ import { useEffect, useState } from "react";
 
 import type { BookSnippet } from "@/content/book/types";
 
-import { SourceReadingConclusion, SourceReadingGuide } from "./source-reading-guide";
-
 type CodeExcerptProps = {
   compact?: boolean;
   highlightedCode: string;
@@ -88,11 +86,5 @@ export function CodeExcerpt({
 
   if (compact) return codeCard;
 
-  return (
-    <div className="book-source-reading">
-      <SourceReadingGuide code={snippet.code} guide={snippet.guide} />
-      {codeCard}
-      <SourceReadingConclusion guide={snippet.guide} />
-    </div>
-  );
+  return <div className="book-source-reading">{codeCard}</div>;
 }

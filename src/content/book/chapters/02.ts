@@ -1,309 +1,420 @@
 import type { BookChapter } from "../types";
 import { teachingCommandTrace } from "../teaching-command";
+import { selectSourceExcerpts } from "./source-excerpts";
 
 const chapter: BookChapter = {
   slug: "02",
-  title: "请求如何创建并启动一条 Run",
-  subtitle: "Gateway 先保存运行记录，再由 Worker 执行 Agent",
-  dek: "前端不会把教学命令直接交给模型。它通过 thread.submit 提交消息和配置，Gateway 校验请求、创建 RunRecord，再启动 worker 中的 Agent task。本章按实际调用顺序说明 HTTP 请求、RunRecord、asyncio task 和 SSE 连接各自负责什么。",
-  englishTitle: "The Life of a Task",
+  title: "一次任务的完整执行",
+  subtitle: "从提交、模型与工具循环，一直走到文件交付",
+  dek: "这一章只做一件事：沿着运行时间向前走。浏览器先通过 thread.submit 提交任务，Gateway 创建 RunRecord，worker 调用 run_agent；随后 Agent 在 agent.astream 中反复使用模型和工具。中途需要哪个机制，我们就在那个位置停下来解释。",
+  englishTitle: "One Task, End to End",
   englishSummary:
-    "A request becomes a managed Run before it becomes model work. This chapter follows the path through the Gateway, run ownership, LangGraph execution, event storage and SSE delivery, showing why streamed completion and durable completion are related but distinct signals.",
+    "This chapter follows one report task in runtime order: submission, managed run creation, worker execution, agent assembly, model and tool turns, middleware, memory, subagents, sandboxed file work, artifact presentation, settlement, checkpoints, durable events, and live streaming.",
   commandTrace: teachingCommandTrace(
-    "提交任务：前端输入如何获得 run_id",
-    "thread.submit → RunCreateRequest → start_run → RunRecord",
+    "沿真实入口执行同一项报告任务",
+    "thread.submit → start_run → run_agent → agent.astream → present_files → Artifact",
   ),
   diagram: {
-    title: "Run 的创建与执行流程",
-    caption:
-      "HTTP 请求创建 Run；worker task 执行 Agent；SSE 连接负责传递事件。三者的生命周期彼此独立。",
+    title: "先把整条路钉在墙上",
+    caption: "主线只有四段；Memory、Sub-agent 和持久化都是在其中某一步发生的机制。",
     kind: "flow",
     steps: [
-      { label: "Submit", detail: "前端发送消息、配置与上下文" },
-      { label: "RunRecord", detail: "Gateway 先保存管理事实" },
-      { label: "Local task", detail: "当前 worker 启动 run_agent" },
-      { label: "SSE", detail: "消费者按 run_id 接收事件" },
+      { label: "Submit", detail: "浏览器提交 thread 输入" },
+      { label: "Manage", detail: "Gateway 建立运行身份" },
+      { label: "Execute", detail: "worker 驱动 Agent 图" },
+      { label: "Deliver", detail: "文件登记并结束运行" },
     ],
   },
-  map: ["thread.submit", "start_run", "run_agent", "StreamBridge"],
-  englishMap: ["Gateway", "Run manager", "Agent graph", "Durable state"],
+  map: ["提交与 Run", "worker 与 Agent", "模型、工具与旁支", "文件、事件与恢复"],
+  englishMap: [
+    "Submit and run",
+    "Worker and agent",
+    "Model, tools, asides",
+    "Files, events, recovery",
+  ],
   proseTerms: [
     "thread.submit",
-    "HumanMessage",
-    "input",
-    "config",
-    "context",
-    "metadata",
-    "start_run",
     "RunRecord",
-    "asyncio task",
-    "SSE",
-    "checkpoint_id",
-    "checkpoint",
-    "thread",
-    "namespace",
+    "start_run",
+    "run_agent",
+    "agent.astream",
     "RunnableConfig",
-    "RunnableConfig.metadata",
-    "stream_mode",
-    "Last-Event-ID",
+    "ThreadState",
+    "RunContext",
+    "Middleware",
+    "Memory",
+    "OpenViking",
+    "Sub-agent",
+    "Sandbox",
+    "present_files",
+    "Artifact",
+    "Checkpoint",
+    "RunEventStore",
+    "StreamBridge",
+    "sales-notes.pdf",
+    "sales-review.md",
   ],
-  snippets: [
-    {
-      id: "02-stream-endpoint",
-      language: "python",
-      label: "thread_runs.py · stream_run",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/app/gateway/routers/thread_runs.py",
-      code: `bridge = get_stream_bridge(request)
-run_mgr = get_run_manager(request)
-record = await start_run(body, thread_id, request)
-
-return StreamingResponse(
-    sse_consumer(bridge, record, request, run_mgr),
-    media_type="text/event-stream",`,
-      guide: {
-        question: "流式接口创建的是另一套执行，还是观察同一条后台 Run？",
-        focus: [
-          {
-            needle: "record = await start_run(body, thread_id, request)",
-            explanation: "接口先通过统一入口创建 Run，并取得可供后续组件引用的运行记录。",
-          },
-          {
-            needle: "sse_consumer(bridge, record, request, run_mgr)",
-            explanation: "SSE consumer 接收已经创建的 record；它消费事件，而不是执行 Agent 图。",
-          },
-        ],
-        conclusion: "流式路由仍然创建同一类后台 Run，StreamingResponse 只是这条 Run 的观察通道。",
-      },
-    },
-    {
-      id: "02-create-run",
-      language: "python",
-      label: "thread_runs.py · create_run",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/app/gateway/routers/thread_runs.py",
-      code: `@router.post("/{thread_id}/runs", response_model=RunResponse)
-@require_permission("runs", "create", owner_check=True, require_existing=True)
-async def create_run(thread_id: ThreadId, body: RunCreateRequest, request: Request) -> RunResponse:
-    """Create a background run (returns immediately)."""
-    record = await start_run(body, thread_id, request)
-    return _record_to_response(record)`,
-      guide: {
-        question: "为什么 POST /runs 返回成功，仍不能说明销售报告已经生成？",
-        focus: [
-          {
-            needle: "record = await start_run(body, thread_id, request)",
-            explanation: "路由等待的是 start_run 建立运行记录并安排后台执行，不是等待 Agent 完成。",
-          },
-          {
-            needle: "return _record_to_response(record)",
-            explanation: "返回值由 RunRecord 转换而来，响应内容描述运行身份和管理状态。",
-          },
-        ],
-        conclusion:
-          "这个接口创建并返回 RunRecord；HTTP 200 表示运行已受理，不表示后台 task 已经完成。",
-      },
-    },
-    {
-      id: "02-agent-stream",
-      language: "python",
-      label: "runtime/runs/worker.py · graph stream",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/runs/worker.py",
-      code: `single_mode = lg_modes[0]
-async for chunk in agent.astream(input_payload, config=stream_config, stream_mode=single_mode):
-    if record.abort_event.is_set():
-        logger.info("Run %s abort requested — stopping", run_id)
-        break
-    llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
-    sse_event = _lg_mode_to_sse_event(single_mode)
-    await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))
-    if single_mode == "custom":
-        await subagent_events.add(chunk)`,
-      guide: {
-        question: "Worker 怎样把 Agent 图的每个结果交给前端，同时响应取消？",
-        focus: [
-          {
-            needle:
-              "async for chunk in agent.astream(input_payload, config=stream_config, stream_mode=single_mode):",
-            explanation: "Worker 在异步循环中持续取得 Agent 图输出，而不是一次等待最终文本。",
-          },
-          {
-            needle: "if record.abort_event.is_set():",
-            explanation: "每次获得 chunk 后都会检查当前进程内的取消信号，并在命中时退出循环。",
-          },
-          {
-            needle: "await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))",
-            explanation: "序列化后的 chunk 按 run_id 发布到 StreamBridge，供独立 SSE 消费者读取。",
-          },
-        ],
-        conclusion:
-          "Agent 图负责产生 chunk，Worker 负责检查取消并发布事件；SSE 只消费 Bridge 中的结果。",
-      },
-    },
-    {
-      id: "02-event-contract",
-      language: "python",
-      label: "runtime/events/store/base.py · RunEventStore",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/events/store/base.py",
-      code: `@abc.abstractmethod
-async def put(
-    self,
-    *,
-    thread_id: str,
-    run_id: str,
-    event_type: str,
-    category: str,
-    content: str | dict = "",
-    metadata: dict | None = None,
-    created_at: str | None = None,
-) -> dict:
-    """Write an event, auto-assign seq, return the complete record."""`,
-      guide: {
-        question: "持久事件为什么必须同时记录 thread_id 和 run_id？",
-        focus: [
-          {
-            needle: "thread_id: str,",
-            explanation: "thread_id 把事件放回持续对话范围，支持按线程查询完整历史。",
-          },
-          {
-            needle: "run_id: str,",
-            explanation: "run_id 再把同一线程里的多次执行分开，避免事件混入另一条 Run。",
-          },
-          {
-            needle: '"""Write an event, auto-assign seq, return the complete record."""',
-            explanation: "存储层自动分配 seq 并返回完整记录，调用方不用自行维护持久历史顺序。",
-          },
-        ],
-        conclusion:
-          "RunEventStore 用 thread_id 确定会话范围、用 run_id 确定执行范围，并用 seq 维护查询顺序。",
-      },
-    },
-  ],
+  snippets: selectSourceExcerpts([
+    "agent-stream",
+    "create-run",
+    "stream-endpoint",
+    "runtime-config",
+    "agent-assembly",
+    "tool-order",
+    "summarization",
+    "memory-recall",
+    "openviking-config",
+    "memory-capture",
+    "task-tool",
+    "subagent-state",
+    "lazy-sandbox",
+    "artifact-update",
+    "run-journal",
+    "checkpointer",
+    "event-store",
+    "stream-bridge",
+  ]),
   sections: [
     {
-      id: "browser-submit",
-      title: "浏览器提交哪些数据",
-      eyebrow: "请求内容",
+      id: "route-before-details",
+      title: "先看路线，不要先记类名",
+      eyebrow: "主线",
       visual: {
         kind: "run-sequence",
-        title: "一条 Run 的创建与事件返回时序",
-        caption: "先登记 run_id，再启动 worker；SSE 只负责观察同一条 Run，不拥有也不替代执行协程。",
+        title: "同一条任务的四个阶段",
+        caption: "请求负责提交，Run 负责管理，worker 负责执行，状态与事件负责把结果留住。",
       },
       paragraphs: [
-        "上一章的 sales-notes.pdf 已经成为线程附件。用户点击发送，请求生成 /mnt/user-data/outputs/sales-review.md。前端通过 useStream 管理线程流，再调用 thread.submit；提交内容除了 HumanMessage，还带有 config、context、streamSubgraphs 和 streamResumable 等运行选项。它们决定服务端怎样执行和怎样把过程送回来。",
-        "HumanMessage 可以理解成图输入里的用户消息，而不是 HTTP body 的全部。context 里会携带 mode、thinking_enabled、subagent_enabled 等运行选择；config 里包括 recursion_limit 等图配置；thread_id 把这次输入接到已有线程。前端随后消费流式事件，并不自己执行 Agent 循环。",
-        "一次提交涉及四个不同对象。HTTP 请求负责提交数据；RunRecord 保存可查询的运行状态；asyncio task 在当前 worker 中执行代码；SSE 连接按 run_id 把事件发送给客户端。RunRecord 存在并不等于 task 一定仍在运行。",
-        "普通 POST /runs 调用 start_run 后立即返回 RunResponse，并不等待销售报告生成。客户端拿到 run_id 后可以查询、等待或取消这条 Run。因此，HTTP 200 只表示运行已创建，不表示任务完成。",
+        "用户点击发送后，前端调用 thread.submit。Gateway 校验输入并调用 start_run，先得到 RunRecord；worker 接手这条记录，进入 run_agent，再由 Agent 图在 agent.astream 中不断产出状态和事件。只有在工具完成文件并显式交付以后，这条 Run 才能正常收尾。",
+        "这四段是本章主线。后面看到标题标着“插叙”时，表示控制流暂时停在某一步：我们会说明 Middleware、Memory、Sub-agent 或持久化怎样影响当前步骤，随后明确回到哪里。跳过插叙，仍然可以跟完整条执行。",
+        "页面右侧默认钉住 worker 里的 graph stream。那段代码不是本章的第一步，却是最短的执行骨架：Agent 产出 chunk，worker 检查取消，StreamBridge 发布事件。读到任何机制时，都可以用它确认自己仍在同一条 Run 里。",
+      ],
+      highlights: ["这四段是本章主线。"],
+    },
+    {
+      id: "submit-input",
+      title: "第一步：浏览器提交的是结构化任务",
+      eyebrow: "Submit",
+      paragraphs: [
+        "教学命令把 thread、mode、附件和目标压在一行，真实网页则把它们拆成结构化数据。thread.submit 发送用户消息、thread_id、运行配置和上下文；上传文件已经先进入线程可访问的位置，不会把整份二进制塞进模型消息。",
+        "这里最重要的区别是“用户目标”和“运行选项”。用户目标告诉 Agent 要做什么；mode、thinking_enabled、subagent_enabled 等选项告诉 Harness 怎样装配这次执行。两者会在 worker 中重新相遇，但不会混成一段无法校验的提示词。",
+        "请求到达 Gateway 以后，路由层先做身份、权限和 body 校验。此时模型还没有被调用，文件也没有开始生成。系统必须先为这次尝试建立可查询的身份，后面的事件、取消和恢复才有共同主键。",
+      ],
+    },
+    {
+      id: "create-managed-run",
+      title: "第二步：先创建 Run，再做模型工作",
+      eyebrow: "Gateway",
+      snippetId: "create-run",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "创建接口的职责很窄：接收 thread_id 和 RunCreateRequest，调用统一的启动入口，然后返回运行记录。它不会一直占着 HTTP 请求等报告完成。",
+        "这样安排不是为了多一层抽象，而是为了让长任务脱离页面连接。即使浏览器刷新，run_id 仍然可以查询状态、重新订阅事件或请求取消。",
+        "create_run 只等待 start_run 建立并安排执行，随后把 record 转成 RunResponse。这里的 returns immediately 是关键：HTTP 成功表示 RunRecord 已经受理，不表示后台内容已经正确生成。",
+        "start_run 内部会把输入、thread、metadata 等事实写入记录，准备取消信号和运行环境，再安排 worker task。到这一步，我们有了一条受管理的 Run，但还没有进入 Agent 循环。",
+      ],
+    },
+    {
+      id: "stream-observes-run",
+      title: "插叙：流式接口没有另起一套执行",
+      eyebrow: "SSE",
+      level: 3,
+      aside: true,
+      snippetId: "stream-endpoint",
+      snippetAfterParagraph: 1,
+      paragraphs: [
+        "有的客户端调用普通创建接口，再单独查询事件；网页更适合创建以后立即接收 SSE。流式路由同样先执行 start_run，只是随后把同一条 record 交给消费者。",
+        "StreamingResponse 包住的是 sse_consumer。它从 bridge 读取 record 对应的事件并发送给浏览器，不负责调用模型，也不拥有 Agent 的生命周期。SSE 断开时，Run 可以继续存在；是否取消由明确策略决定。",
+        "因此，“前端没收到流”与“后台没执行”不是同一个故障。前者先看连接和 StreamBridge，后者看 RunRecord 与 worker。插叙结束，主线回到刚刚启动的 worker task。",
+      ],
+    },
+    {
+      id: "worker-enters-agent",
+      title: "第三步：worker 把 Run 交给 Agent 图",
+      eyebrow: "Worker",
+      snippetId: "agent-stream",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "agent-loop",
+        title: "worker 外循环与 Agent 内循环",
+        caption: "Agent 决定模型或工具下一步；worker 观察图输出、检查取消并发布事件。",
+      },
+      paragraphs: [
+        "worker 取得 RunRecord 后进入 run_agent。它准备 input_payload、RunnableConfig、stream_mode 和 RunContext 运行依赖，然后创建这次需要的 Agent。这里才真正跨过“管理一条 Run”与“执行模型工作”的边界。",
+        "执行并不是 await 一个最终字符串。LangGraph 图会不断给出消息更新、状态更新和自定义事件，worker 必须边执行边处理这些输出。",
+        "agent.astream 产生每个 chunk 后，worker 先检查 abort_event，再把 LangGraph 的 stream mode 映射成 SSE 事件，并通过 bridge.publish 按 run_id 发布。custom 事件还会交给 subagent_events 处理。",
+        "职责到这里非常清楚：Agent 图负责推进模型与工具，worker 负责托管执行与外部信号，StreamBridge 负责实时转交事件。三者一起工作，但任意一个都不能代替另外两个。",
       ],
       highlights: [
-        "RunRecord 存在并不等于 task 一定仍在运行。",
-        "HTTP 200 只表示运行已创建，不表示任务完成。",
+        "Agent 图负责推进模型与工具，worker 负责托管执行与外部信号，StreamBridge 负责实时转交事件。",
       ],
-      snippetId: "02-create-run",
+    },
+    {
+      id: "merge-runtime-config",
+      title: "运行选项在装配前汇合",
+      eyebrow: "Config",
+      snippetId: "runtime-config",
       snippetAfterParagraph: 2,
-      sourceBridge: {
-        setup:
-          "提交内容已经明确，下一步要区分“请求受理”和“任务完成”。create_run 路由的返回路径能直接回答：POST /runs 等待的是 sales-review.md，还是只等待 start_run 建立运行记录？",
-        takeaway:
-          "路由调用 start_run 后立即把 RunRecord 转成响应，没有等待 Agent 最终消息或 Artifact。HTTP 200 因而只证明后台 Run 已创建，页面仍需用 run_id 继续观察执行。",
+      paragraphs: [
+        "前端提交的模式、模型选择与功能开关，需要进入 Agent 工厂；LangGraph 自己也有 configurable、context、metadata 等运行字段。DeerFlow 不让各个模块随意从请求对象取值，而是在装配入口先把兼容字段合并。",
+        "这一步发生在真正创建模型和 Middleware 之前。结果决定是否启用深度思考、Sub-agent、特定模型，以及当前用户身份怎样传给后续运行组件。",
+        "_get_runtime_config 先复制 configurable，再用 context 中的键覆盖。这个很短的函数说明运行配置存在明确合并点；排查某个开关失效时，应先确认它是否进入 cfg，而不是直接修改模型提示词。",
+        "合并后的配置只决定“这次怎么装配”，不会自动成为 ThreadState 的业务字段。下一步，lead agent 用它挑选模型、工具和 Middleware。",
+      ],
+    },
+    {
+      id: "assemble-lead-agent",
+      title: "Lead Agent 在这里被装配出来",
+      eyebrow: "Assembly",
+      snippetId: "agent-assembly",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "所谓“创建 Agent”，实际是把四类东西接到同一张图：聊天模型、可调用工具、系统提示和 Middleware。ThreadState 则规定图运行期间共享的数据形状。",
+        "对报告任务来说，工具集合可能包含网页搜索、文件读写、shell 命令、present_files 和 task；配置决定其中哪些真正可用。Middleware 再为这些调用补上摘要、记忆、进度与错误处理。",
+        "create_agent 接收 model、final_tools、normalize_middleware_state_schemas 的结果、system_prompt 和 get_thread_state_schema(mode)。源码把它们并排传入，比任何“智能体平台”口号都更能说明边界：模型只是装配件之一。",
+        "Agent 创建完成后，控制权回到前面的 agent.astream。图读取当前状态，把消息交给模型；模型若发出 tool call，图执行对应工具并把 ToolMessage 放回状态，然后开始下一轮。",
+      ],
+    },
+    {
+      id: "model-tool-loop",
+      title: "主循环：模型决定下一步，工具提供新事实",
+      eyebrow: "Loop",
+      paragraphs: [
+        "第一轮中，模型看到目标和附件信息，通常先读取 sales-notes.pdf。文件工具返回访谈内容后，模型发现“客户更关注价格”只是内部判断，于是可能调用搜索工具核对行业价格与竞争变化。每个工具结果都成为下一轮推理的新输入。",
+        "模型并不直接获得系统权限。它只能从 final_tools 中选择已注册工具，并提供符合 schema 的参数。工具执行结果也不会绕过图直接写进最终回答，而是以消息或状态更新返回。这个闭环让错误处理、审批、日志和取消有机会介入。",
+        "循环何时结束由模型输出和图结构共同决定：还需行动就继续 tool call，已有足够证据就组织报告。如果报告只出现在模型文本里，任务仍未完成；后面还要写入 Sandbox 并显式登记交付。",
+      ],
+    },
+    {
+      id: "middleware-order-aside",
+      title: "插叙：Middleware 为什么有顺序",
+      eyebrow: "Middleware",
+      level: 3,
+      aside: true,
+      snippetId: "tool-order",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "middleware",
+        title: "一次工具调用外面的包装层",
+        caption: "外层记录完整过程，内层规范失败；返回时结果按相反方向穿回去。",
       },
+      paragraphs: [
+        "主线现在停在一次工具调用。工具真正执行前后，多个 Middleware 会像函数包装器一样套在外面。读取后再写、进度上报和错误处理看似互不相干，但包装顺序会改变谁能看到原始异常、谁能看到规范化结果。",
+        "源码在构造 tail 时特意留下顺序说明：ToolProgressMiddleware 要位于 ToolErrorHandlingMiddleware 外面，才能观察后者已经写入 metadata 的结果。",
+        "ReadBeforeWriteMiddleware 先进入列表，ToolProgressMiddleware 随后追加，ToolErrorHandlingMiddleware 最后成为内层。调用向内经过这些 wrapper，返回时反向穿出；所以“列表先后”不只是视觉排序。",
+        "对于读者，记住一个判断方法就够了：Middleware 决定某一步怎样被执行和记录，模型仍决定是否调用这一步。插叙结束，工具结果回到 ThreadState，agent.astream 继续下一轮。",
+      ],
     },
     {
-      id: "normalize-and-register",
-      title: "Gateway 校验并整理请求",
-      eyebrow: "请求校验",
+      id: "summarization-aside",
+      title: "插叙：上下文太长时，先摘要再继续",
+      eyebrow: "Context",
+      level: 3,
+      aside: true,
+      snippetId: "summarization",
+      snippetAfterParagraph: 2,
       paragraphs: [
-        "start_run 收到请求后，会规范化 input 里的消息、config 和 context，补充 thread_id 等运行信息，再交给 RunManager。这里的“规范化”不是重新写用户问题，而是把 SDK 可能传来的消息结构整理成后端能稳定处理的 HumanMessage 和图输入。",
-        "当前执行路径会实际消费 assistant_id、input、config、context、metadata、checkpoint_id/checkpoint、stream_mode、stream_subgraphs、interrupt_before、interrupt_after、on_disconnect 与 multitask_strategy。比如 checkpoint 会先被校验确实属于当前 thread，再把 checkpoint_id 和 namespace 写入 RunnableConfig；delta checkpoint mode 还会在 worker 中把分叉恢复线性化。",
-        "after_seconds 和 on_completion 仍是诚实的兼容占位：模型只接受 None，其他值在创建 Run 前返回 422。stream_resumable 也只接受 SDK 默认的 null/false，表示当前提供的是非 resumable stream。能在字段列表中看到名字，不等于任意取值都已经有行为。",
-        "这些字段在创建 Run 前完成校验。无效参数直接返回 422，不会先生成一条无法执行的 RunRecord。",
-        "入口还会检查线程是否存在以及调用者是否拥有权限。sales-notes.pdf 的上传空间、线程状态和后续 Artifact 都依赖同一个用户与 thread_id，因此权限检查必须早于 Agent 执行。",
+        "报告任务经过多轮搜索与文件读取后，messages 会越来越长。模型上下文有长度和成本限制，不能把所有历史原封不动地带进每一次调用。Summarization Middleware 会在达到条件时压缩较早内容，同时保留继续执行所需的事实。",
+        "摘要不是 Memory。它服务当前 thread 的上下文窗口，目标是让这条任务能继续；Memory 则用于跨 thread 保留用户或 Agent 的长期经验。混淆两者，会把“这次对话太长”和“下次还要记得”当成同一个问题。",
+        "DeerFlowSummarizationMiddleware 在工厂中接收 hooks、模型名称、app_config 和 extensions。before_summarization hooks 允许摘要前先保存附件、任务或其他不能被普通文本压缩掉的状态。",
+        "摘要完成后，新的 summary 与最近消息继续交给模型，主循环没有换成另一条 Run。插叙结束，我们仍停在同一个 agent.astream 中，只是下一次模型输入更短。",
       ],
-      snippetId: "02-stream-endpoint",
-      snippetAfterParagraph: 5,
-      sourceBridge: {
-        setup:
-          "请求完成校验后，流式接口并不会进入另一套模型逻辑。查看 stream_run 的最后几行，可以确认 StreamingResponse 与普通 POST 是否共享同一个 start_run。",
-        takeaway:
-          "源码先取得 record，再把它交给 sse_consumer；SSE consumer 只订阅 Bridge 中属于这条 Run 的事件。流式与非流式接口改变的是观察方式，不是执行对象。",
+    },
+    {
+      id: "memory-recall-aside",
+      title: "插叙：Memory 在模型调用前取回长期经验",
+      eyebrow: "Memory · Recall",
+      level: 3,
+      aside: true,
+      snippetId: "memory-recall",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "memory",
+        title: "摘要与 Memory 是两条不同路径",
+        caption:
+          "摘要压缩当前 thread；Memory 按用户和 Agent 检索跨 thread 经验，并在本次运行结束后异步更新。",
       },
+      paragraphs: [
+        "假设用户过去明确说过“销售分析优先比较环比，不要把未确认线索写成结论”。这些偏好不一定在当前 thread 消息里，却会影响报告质量。Dynamic Context Middleware 可以在模型调用前按 agent_name 与 user_id 取回相关 Memory。",
+        "检索结果不是把整个记忆库倾倒进提示。配置决定是否注入，Memory manager 负责召回，Middleware 再把结果整理成有限长度的上下文块，与当前日期等动态信息一起进入模型。",
+        "injection_enabled 控制召回路径；_get_memory_context 返回 memory_context，随后整理为 memory_block。若关闭注入，模型照常运行，只是不会看到长期经验。",
+        "这说明 Memory 是可选增强，不是 ThreadState 的替代品。当前报告的消息、附件和 artifacts 仍在图状态里；长期偏好只在需要时成为额外上下文。",
+      ],
     },
     {
-      id: "run-before-task",
-      title: "RunRecord 先于 Worker task 创建",
-      eyebrow: "创建顺序",
+      id: "openviking-aside",
+      title: "OpenViking 是 Memory 后端，不是另一套 Agent",
+      eyebrow: "Memory · Backend",
+      level: 3,
+      aside: true,
+      snippetId: "openviking-config",
+      snippetAfterParagraph: 2,
       paragraphs: [
-        "RunManager.create_or_reject 先处理同一线程已有活跃 Run 的情况，再创建并保存新的 RunRecord。初始状态通常从 pending 走向 running，记录里有 run_id、thread_id、创建时间、配置和元数据。只有这份管理事实建立后，服务端才通过 asyncio.create_task(run_agent(...)) 启动真正执行。",
-        "如果先启动模型再保存记录，页面订阅、取消请求和异常处理都暂时没有可引用的 run_id。先写 RunRecord 后，事件、checkpoint 和最终状态从执行开始就能关联到同一标识，即使 task 立即失败也能查询到结果。",
-        "当前请求模型只接受 reject、interrupt 和 rollback 三种并发策略：拒绝新 Run、请求旧 Run 中断，或把线程恢复到旧 Run 开始前的快照。enqueue 不在 Literal 允许集合中，提交后会在 Pydantic 校验阶段返回 422。",
-        "RunRecord 与 task 仍然是两类对象。task 和 abort_event 属于 owner 进程；持久记录保存 owner_worker_id 和 lease_expires_at。数据库显示 running 时还要检查租约是否续期。peer 可以接管过期记录的结算权并将其标为 error，但不会从 checkpoint 自动续跑。",
+        "DeerFlow 的 Memory manager 可以有不同实现，OpenViking 是当前支持的一种后端。选择它不会改变 agent.astream 的主循环；变化发生在召回与写入长期经验的接口后面。",
+        "配置同时区分总开关、注入开关、manager_class 和 backend_config。部署者还要决定服务地址、API key、启动失败策略以及检索阈值。",
+        "manager_class: openviking 选择实现，retrieval.top_k 和 score_threshold 控制候选数量与相关性，max_injection_chars 限制进入模型的字符量。failure_policy.read 设为 fail_open，意味着记忆服务读取失败时任务仍可继续。",
+        "因此不要把“启用了 OpenViking”理解成模型自动拥有完美记忆。召回质量取决于写入内容、用户隔离、检索配置和注入预算；Memory 出故障时是否阻断主任务，也是明确的工程选择。",
       ],
-      snippetId: "02-agent-stream",
-      snippetAfterParagraph: 4,
-      sourceBridge: {
-        setup:
-          "RunRecord 与本地 task 的边界建立后，才能看 worker 如何执行它。下面这段 graph stream 循环回答三个连续问题：chunk 从哪来、何时检查取消、又怎样送到前端。",
-        takeaway:
-          "worker 逐个消费 agent.astream 的 chunk，在迭代边界检查 abort_event，再按 run_id 发布到 StreamBridge。也就是说，Agent 图产生结果，worker 管取消与转发，SSE 连接只负责消费。",
+    },
+    {
+      id: "memory-capture-aside",
+      title: "一条 Run 完成后，Memory 才安排写回",
+      eyebrow: "Memory · Capture",
+      level: 3,
+      aside: true,
+      snippetId: "memory-capture",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "召回发生在模型调用前，写回则适合在 Agent 完成后。系统需要从这次对话中筛出值得长期保存的内容，而不是每产生一个 chunk 就同步修改记忆库。",
+        "Memory Middleware 的 after_agent 先解析 thread_id、messages、user_id 与 trace_id；如果当前状态不满足写入条件，就直接返回，不影响主任务结果。",
+        "after_agent 调用 get_memory_manager().add 安排更新，随后返回 None。这里的 Queue conversation 表明长期记忆写入与主响应解耦：报告成功不应被一个次要的记忆写入拖垮。",
+        "三段 Memory 插叙到此结束。主线重新回到模型工具循环：它已经读完材料并获得足够证据，现在可能决定把一部分独立调研交给 Sub-agent。",
+      ],
+    },
+    {
+      id: "subagent-delegation-aside",
+      title: "插叙：复杂支线可以交给 Sub-agent",
+      eyebrow: "Sub-agent",
+      level: 3,
+      aside: true,
+      snippetId: "task-tool",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "如果主 Agent 同时调查价格、竞品和区域差异，上下文会迅速变乱。它可以调用 task 工具，把“核对华东区竞品降价”作为边界清楚的支线交给 Sub-agent，自己保留整份报告的统筹责任。",
+        "这不是偷偷再开一条用户请求。task 本身是一个普通工具调用，有 description、prompt、subagent_type 和 tool_call_id；结果最终仍回到主 Agent 的工具消息。",
+        "task_tool 用 subagent_type 选择执行配置，用 prompt 传递明确任务。返回类型可以是字符串或 Command，说明委派结果既可能直接返回文本，也可能带状态更新。",
+        "Sub-agent 的价值是上下文隔离与职责分解，而不是数量越多越聪明。任务太小会增加延迟，边界不清则会重复搜索；只有能独立验收的支线才值得委派。",
+      ],
+    },
+    {
+      id: "subagent-state-aside",
+      title: "Sub-agent 拿到的是新状态，不是整条主对话",
+      eyebrow: "Sub-agent · State",
+      level: 3,
+      aside: true,
+      snippetId: "subagent-state",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "委派时最容易误解的一点，是以为 Sub-agent 自动继承主 Agent 的全部消息。实际执行器会组装自己的 system prompt，再把具体 task 作为 HumanMessage 放进新的初始状态。",
+        "需要共享的文件、技能或上下文要由运行时明确装配；不相关的主对话不会无条件复制。这样既控制 token，也减少支线被无关讨论干扰。",
+        "messages 先放可选的 SystemMessage，再追加表示实际任务的 HumanMessage，最后写入 state。这个新 state 属于支线执行；完成后返回经过选择的结果，而不是把两份消息历史粗暴合并。",
+        "当竞品调研结果返回，主 Agent 把它与已有证据一起纳入报告。Sub-agent 插叙结束，控制流回到主图的工具结果节点，然后继续下一次模型判断。",
+      ],
+    },
+    {
+      id: "sandbox-acquisition",
+      title: "第四步：真正写文件前，先取得 Sandbox",
+      eyebrow: "Sandbox",
+      snippetId: "lazy-sandbox",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "filesystem",
+        title: "同一 thread 的文件工作区",
+        caption: "附件位于可读输入区，中间文件留在工作区，准备交付的结果进入 outputs。",
       },
+      paragraphs: [
+        "模型决定生成报告后，会调用文件或命令工具。Sandbox Middleware 不一定在 Run 开始时立刻创建环境，而是在第一次真正需要时按 thread_id 和 user_id 获取。这样纯文本任务无需承担文件运行环境的成本。",
+        "按 thread 获取还有另一个效果：同一 thread 的后续 Run 可以继续访问此前工作文件。第二次让系统修改报告时，不必把所有中间材料重新塞进消息。",
+        "_acquire_sandbox 从 provider.acquire 取得 sandbox_id，并记录当前环境。具体 provider 可以映射到本地目录、容器或远程 Sandbox；上层工具只依赖统一的文件与命令接口。",
+        "随后工具读取 sales-notes.pdf，把整理结果和引用写进 outputs。到这里，文件已经真实存在，但主线还差一个动作：告诉产品层哪一个文件是本次要交给用户的结果。",
+      ],
     },
     {
-      id: "state-snapshot",
-      title: "创建 Run 前后的数据变化",
-      eyebrow: "运行状态",
+      id: "present-artifact",
+      title: "第五步：present_files 把文件变成 Artifact",
+      eyebrow: "Delivery",
+      snippetId: "artifact-update",
+      snippetAfterParagraph: 2,
       paragraphs: [
-        "创建前可以把数据想成三块：input.messages 里有“请分析 sales-notes.pdf”的 HumanMessage；config 里有 configurable.thread_id 等图配置；context 里有模型、模式、思考和子 Agent 开关。它们描述“想让 Agent 如何工作”，但还没有任何 run_id。",
-        "start_run 成功后，多出一条 RunRecord：它把新 run_id 关联到 thread_id，状态进入 pending 或 running，并保存这次运行的配置摘要。RunManager 的内存表里还会关联 task 与 abort_event。流式路由拿到 record 后，才让 sse_consumer 订阅 bridge；因此 SSE 连接追踪的是已经存在的 Run，而不是边读 socket 边临时猜身份。",
-        "worker 接手后，run_agent 创建 runtime context、Lead Agent 和 runnable_config，再调用 agent.astream。每个 chunk 发布前都会检查 abort_event，然后序列化到 bridge 供 SSE 消费；journal 和事件存储则负责保存可查询的运行历史。",
-        "到了报告生成阶段，图状态可能出现 ToolMessage 和 artifacts，但 RunRecord 不会因此变成整份 ThreadState。RunRecord 只需要保存管理状态和摘要；图的细粒度消息由 checkpoint 体系管理；事件由事件存储或 StreamBridge 管理。不同数据分开，查询“有哪些 Run”才不必加载全部模型上下文。",
-        "各字段进入不同位置：input.messages 形成 graph_input，config 形成 RunnableConfig，context 提供运行时选择；metadata 既进入 RunRecord，也由 build_run_config 合并到 RunnableConfig.metadata；stream_mode 决定 astream 的 chunk 类型。HTTP body 不会作为一个整体发送给模型。",
-        "实际顺序是：Gateway 接收请求，完成鉴权和参数整理，保存 RunRecord，再调用 create_task 安排 run_agent。协程在事件循环后续调度中开始执行，SSE consumer 此时已经可以按 run_id 等待事件。后续错误都应结算到这条 Run。",
+        "Agent 调用 present_files，并传入准备交付的输出路径。工具先规范化路径、检查文件是否位于允许目录，再构造状态更新。只有这一步成功，前端才有稳定、受控的结果列表。",
+        "现在才可以第一次给最终文件命名：/mnt/user-data/outputs/sales-review.md。此前主线谈的都是任务和报告，避免让文件名在尚未交付时冒充已经完成的结果。",
+        "Command.update 把 normalized_paths 写入 artifacts，并附上一条 ToolMessage。ThreadState 的 reducer 负责合并和去重；页面把这份 artifacts 列表解释为 Artifact，而不是扫描 Sandbox。",
+        "sales-review.md 因而同时拥有两种事实：它是文件系统里的字节，也是状态里被明确登记的交付物。前一个事实让工具能继续修改，后一个事实让用户能看见、下载和追踪。",
       ],
-      snippetId: "02-event-contract",
-      snippetAfterParagraph: 6,
-      sourceBridge: {
-        setup:
-          "实时 chunk 送出后，还需要一份可查询的历史。RunEventStore.put 的参数可以验证持久事件靠什么同时归属到持续 Thread 和本次 Run，而不是混进一条公共日志。",
-        takeaway:
-          "事件写入同时要求 thread_id 与 run_id，并由存储层分配 seq。前者支持按会话回看，后者区分同一 Thread 的多次执行；这也解释了事件历史为什么不能由 SSE 连接本身代替。",
+      highlights: ["它是文件系统里的字节，也是状态里被明确登记的交付物。"],
+    },
+    {
+      id: "settle-run",
+      title: "第六步：工具完成不等于 Run 已经收尾",
+      eyebrow: "Settlement",
+      snippetId: "run-journal",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "present_files 返回以后，结果先回到 Agent 图。模型可能再确认任务已经满足，然后结束循环；worker 才会离开 agent.astream，刷新剩余事件与用量，更新 RunRecord 的终态。",
+        "运行过程中不能每收到一个 token 就同步写所有统计，否则持久层会成为瓶颈。DeerFlow 用 RunJournal 汇总事件、token 与进度，并按阈值或时间批量刷新。",
+        "构造参数中的 run_id 与 thread_id 绑定执行和会话，event_store 接收持久事件，flush_threshold 与 progress_flush_interval 控制批量写入。RunJournal 是运行事实的账本，不是给模型看的消息历史。",
+        "正常收尾后，RunRecord 变成 completed；取消或异常则进入相应终态。无论哪种情况，终态都应和最后的持久事件一起被写下，客户端才不会只根据“最后一个 SSE 好像结束了”猜测结果。",
+      ],
+    },
+    {
+      id: "checkpoint-aside",
+      title: "插叙：Checkpoint 保存 Agent 图做到哪里",
+      eyebrow: "Recovery · Checkpoint",
+      level: 3,
+      aside: true,
+      snippetId: "checkpointer",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "主线已经到达 Run 收尾。现在回头解释故障恢复需要的三类事实。第一类是 Checkpoint：LangGraph 在节点边界保存状态快照，使同一 thread 的图能够从已知状态继续，而不必只依赖进程内变量。",
+        "Checkpoint 关心 messages、artifacts、todos 等图状态；它不等于事件日志，也不负责把实时 chunk 推给网页。部署可以选择不同持久化实现，因此运行时通过 provider 创建 checkpointer。",
+        "make_checkpointer 是 async context manager，返回 AsyncIterator[Checkpointer]。上下文管理器负责建立和关闭后端资源，Agent 工厂只接收统一接口，不必知道它来自内存还是数据库。",
+        "有了 Checkpoint，系统知道 Agent 图保存到哪里；但用户还需要查询“这条 Run 发生过什么”，这属于下一类事实。",
+      ],
+    },
+    {
+      id: "event-store-aside",
+      title: "RunEventStore 保存可查询的运行历史",
+      eyebrow: "Recovery · Events",
+      level: 3,
+      aside: true,
+      snippetId: "event-store",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "RunEventStore 按 thread_id 与 run_id 保存模型、工具、进度、错误和终态事件。页面刷新后，它可以重新列出历史；运维排查时，也能把同一 thread 中的多条 Run 分开。",
+        "持久事件有自己的顺序 seq。查询可以按事件类型、task_id 和 after_seq 过滤，适合断点续读或只查看某类运行事实。",
+        "list_events 同时接收 thread_id、run_id 与 after_seq，并返回事件记录列表。这个接口说明持久历史的游标是序列号，不应与实时流后端的消息 ID 随意比较。",
+        "Checkpoint 回答“图状态是什么”，RunEventStore 回答“执行过程发生了什么”。两者都能帮助恢复，却保存不同语义；最后还剩实时交付这第三类事实。",
+      ],
+    },
+    {
+      id: "stream-bridge-aside",
+      title: "StreamBridge 只负责把正在发生的事件送出去",
+      eyebrow: "Recovery · Stream",
+      level: 3,
+      aside: true,
+      snippetId: "stream-bridge",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "runtime-facts",
+        title: "同一条 Run 的四种事实",
+        caption: "管理状态、图快照、持久事件和实时流各有用途；恢复时不要把它们当成一份数据。",
       },
-    },
-    {
-      id: "three-consumption-modes",
-      title: "创建、流式和等待接口共享同一条 Run",
-      eyebrow: "接口",
       paragraphs: [
-        "POST /runs 适合只想拿到 run_id 的调用方：创建后立即返回，客户端稍后 list 或 get。POST /runs/stream 仍然先调用同一个 start_run，但返回 StreamingResponse，让 sse_consumer 边等 bridge 边输出事件。POST /runs/wait 则替调用方等待终态，再返回结果。三种方式共享运行事实，不是三套 Agent。",
-        "浏览器收到 AIMessage 或工具事件时，Run 可能仍在执行。完整结束需要 Agent 循环停止、worker 完成后处理、RunRecord 写入终态，并由 bridge 发布 end。sales-review.md 是否已经登记为 Artifact 还需单独检查。",
-        "stream_mode 决定 chunk 的形状，stream_subgraphs 决定是否包含子图路径；前端启用 streamSubgraphs 后，Sub-agent 的子图事件才有机会沿同一条流呈现。当前 stream_resumable=false 只是 SDK 的非可恢复默认值；页面自己的 SSE Last-Event-ID 重放属于 StreamBridge 协议，不能用这个请求字段虚构另一套恢复能力。",
-        "如果页面断开而 on_disconnect 选择 continue，owner worker 的后台 task 可以继续；选择 cancel 时会触发本地或持久取消请求。共享 RunStore 与 lease 能让非 owner 安全请求取消或结算过期 Run，但不会把活的 asyncio task 迁移到另一个进程。接口消费方式改变的是等待和观察，不改变执行对象。",
-        "/runs/wait 也不应被理解成同步执行模型。它仍然先创建后台 Run，再由等待逻辑观察终态；区别只是 HTTP 调用方愿意把连接保持到结算完成。这样 cancel、事件、RunStore 和 Agent 图仍共用同一条主链，不会因为客户端选择等待方式而产生另一套生命周期。",
+        "agent.astream 产生 chunk 后，worker 通过 StreamBridge 发布；SSE consumer 再从 Bridge 消费。Bridge 追求低延迟，不承担全部长期历史。单进程开发可用内存队列，多实例部署则需要共享后端。",
+        "选择内存还是 Redis 不改变 worker 的 publish 接口，却会改变跨进程可见性。worker 与 Gateway 若不在同一进程，MemoryStreamBridge 无法让另一个进程读到事件。",
+        "MemoryStreamBridge 在上下文结束时 close；RedisStreamBridge 则接收 redis_url、queue_maxsize、连接数与 TTL。两种实现共享抽象，但可靠性边界不同。",
+        "现在三类恢复事实齐了：Checkpoint 保存图状态，RunEventStore 保存可查询历史，StreamBridge 传递正在发生的事件；再加上 RunRecord 的管理终态，页面刷新后才能既恢复结果，又不把旧任务误判为仍在执行。",
       ],
     },
     {
-      id: "failure-and-counterfactual",
-      title: "Run 显示 running，但 Worker 已经退出",
-      eyebrow: "故障排查",
+      id: "return-to-result",
+      title: "回到用户：刷新页面以后，什么还在",
+      eyebrow: "Result",
       paragraphs: [
-        "设想 RunRecord 已写成 running，worker 随后被系统终止。浏览器重连能查到这条记录，却收不到新的 chunk；另一个 worker 的 RunManager 也没有对应 task。此时“数据库持久化了 Run”是真的，“工作仍在执行”却是假的。两句话并不矛盾，因为它们描述不同层的事实。",
-        "启用持久 RunStore 与 ownership 后，owner 周期性续租；peer 只对过期或 NULL lease 的 pending/running 记录做原子 takeover，并把它们结算为 error。它修正的是管理状态与终止收据，不会从 checkpoint 恢复图执行。第 10 章会把租约、Redis 流和两套游标分开。",
-        "先登记 Run 可以在连接中断或 worker 退出后继续查询状态。独立事件连接让客户端无需依赖创建请求读取进度。终态结算则避免把最后一个文本 chunk 误判为完整成功，因为文件登记或 journal flush 仍可能失败。",
-        "排查这类问题时分别检查：RunRecord 的最后状态、owner worker 中是否存在 task、StreamBridge 是否还有事件、checkpoint 是否保存图状态，以及 sales-review.md 是否写入 outputs 并登记为 Artifact。每项检查对应不同的存储或进程对象。",
+        "让我们把插叙全部收起。主 Agent 已经读取 sales-notes.pdf，必要时召回 Memory、调用 Sub-agent 补充调查，在 Sandbox 中写好 sales-review.md，并通过 present_files 将它登记为 Artifact。worker 刷新日志，RunRecord 进入 completed，实时流发送结束信号。",
+        "如果用户此时刷新页面，旧 SSE 连接当然消失，但 thread 与 Run 仍可重新查询；Checkpoint 保留图状态，RunEventStore 提供历史事件，artifacts 让页面重新渲染下载入口。只有未持久化的进程内队列不应被当成唯一事实来源。",
+        "若结果不完整，可以沿同一条链排查：没有 RunRecord，看提交与 start_run；Run 一直 running，看 worker 和 agent.astream；模型缺少旧偏好，看 Memory 召回；Sub-agent 没结果，看 task 工具事件；磁盘有文件但页面没有，看 present_files 与 artifacts；刷新后事件丢失，看 RunEventStore 和 StreamBridge 配置。",
+        "到这里，教学命令中的每个部分都有了真实落点：thread 选择持续工作空间，mode 影响运行配置，file 指向线程附件，目标进入图输入；最终文件经过 Sandbox 与 Artifact 边界返回界面。这就是 DeerFlow 执行一项任务的完整骨架。",
       ],
     },
     {
-      id: "check-understanding",
-      title: "本章小结",
-      eyebrow: "自测",
+      id: "trace-checklist",
+      title: "用六句话复述整条链",
+      eyebrow: "本章小结",
       paragraphs: [
-        "本章的执行顺序是：浏览器提交，Gateway 校验并登记，当前 worker 执行，SSE consumer 观察。RunRecord 是管理记录，asyncio task 才是在进程中执行的对象。下一章将进入 run_agent 内部，继续分析模型和工具的循环。",
-      ],
-      bullets: [
-        "HTTP 创建请求已经返回 200，为什么 sales-review.md 仍可能完全没有开始生成？",
-        "RunRecord 在数据库里显示 running，为什么还必须检查 owner_worker_id 与 lease_expires_at？",
-        "checkpoint_id 已经能选择恢复点，而 after_seconds 仍只能是 None；为什么同在请求模型里却不能按同一种方式理解？",
+        "一，thread.submit 把目标与运行选项交给 Gateway。二，start_run 先创建 RunRecord，再安排 worker。三，run_agent 合并配置、装配模型、工具、Middleware 与 ThreadState。",
+        "四，agent.astream 驱动模型与工具循环，worker 同时检查取消并发布事件。五，工具在 Sandbox 写文件，present_files 把选定路径登记为 Artifact。六，Run 收尾，同时留下管理终态、Checkpoint、持久事件和可恢复的交付状态。",
+        "如果这六句能够在脑中连成一条线，再去读 DeerFlow 仓库时，目录就不再是二十个互不相干的模块。每个类都能放回它服务的阶段，每段代码也能回答一个具体的运行问题。",
       ],
     },
   ],
