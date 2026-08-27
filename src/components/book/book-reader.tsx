@@ -288,7 +288,7 @@ function ChapterPager({
 }) {
   const prefix = language === "en" ? "/en" : "";
   return (
-    <nav aria-label="章节导航" className="book-pager">
+    <nav aria-label="章节导航" className={`book-pager${previous ? "" : " is-single"}`}>
       {previous ? (
         <Link href={`${prefix}/chapter/${previous.slug}`}>
           <span>
@@ -298,9 +298,7 @@ function ChapterPager({
           </span>
           <strong>{language === "en" ? previous.englishTitle : previous.title}</strong>
         </Link>
-      ) : (
-        <span />
-      )}
+      ) : null}
       {next ? (
         <Link href={`${prefix}/chapter/${next.slug}`}>
           <span>{language === "en" ? `Next chapter · ${next.slug}` : `下一章 · ${next.slug}`}</span>

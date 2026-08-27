@@ -1822,9 +1822,11 @@ html[data-book-theme="light"] .book-inline-code {
 
 .book-code .line {
   position: relative;
-  display: block;
+  display: inline-block;
+  width: 100%;
   min-height: 1.72em;
   padding-left: 46px;
+  vertical-align: top;
 }
 
 .book-code .line::before {
@@ -1973,6 +1975,10 @@ html.no-js .book-code .shiki span {
   margin-top: 100px;
   padding-top: 26px;
   border-top: 1px solid var(--book-line);
+}
+
+.book-pager.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .book-pager a {

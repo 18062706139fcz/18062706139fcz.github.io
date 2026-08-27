@@ -123,6 +123,28 @@ test.describe("standalone DeerFlow Book", () => {
     expect(tokenColors.length).toBeGreaterThanOrEqual(4);
   });
 
+  test("renders source lines at the configured code line height", async ({ page }) => {
+    await page.goto("/chapter/02");
+
+    const metrics = await page
+      .locator(".book-code:not(.is-compact)")
+      .first()
+      .evaluate((figure) => {
+        const pre = figure.querySelector("pre")!;
+        const lines = [...figure.querySelectorAll(".line")].slice(0, 4);
+        const tops = lines.map((line) => line.getBoundingClientRect().top);
+        return {
+          configuredLineHeight: Number.parseFloat(getComputedStyle(pre).lineHeight),
+          renderedLineGaps: tops.slice(1).map((top, index) => top - tops[index]),
+        };
+      });
+
+    expect(metrics.renderedLineGaps.length).toBeGreaterThan(0);
+    for (const gap of metrics.renderedLineGaps) {
+      expect(Math.abs(gap - metrics.configuredLineHeight)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("renders editorial key points without looking or behaving like links", async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem("deerflow-book-theme", "dark");
@@ -379,6 +401,32 @@ test.describe("standalone DeerFlow Book", () => {
     expect(reducedStyle.duration).toBeLessThanOrEqual(1);
     expect(reducedStyle.transform).toBe("none");
     await reduced.close();
+  });
+
+  test("lets the only chapter destination fill the pager", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/chapter/01");
+
+    const pager = page.getByRole("navigation", { name: "章节导航" });
+    const destinations = pager.getByRole("link");
+    await expect(destinations).toHaveCount(1);
+    await expect(pager.locator(":scope > span:empty")).toHaveCount(0);
+
+    const pagerBox = await pager.boundingBox();
+    const destinationBox = await destinations.first().boundingBox();
+    expect(pagerBox).not.toBeNull();
+    expect(destinationBox).not.toBeNull();
+    expect(Math.abs(destinationBox!.width - pagerBox!.width)).toBeLessThanOrEqual(1);
+
+    await page.goto("/chapter/02");
+    await expect(page.getByRole("navigation", { name: "章节导航" }).getByRole("link")).toHaveCount(
+      2,
+    );
+
+    await page.goto("/chapter/10");
+    await expect(page.getByRole("navigation", { name: "章节导航" }).getByRole("link")).toHaveCount(
+      2,
+    );
   });
 
   test("disables page transition motion when reduced motion is requested", async ({ browser }) => {
