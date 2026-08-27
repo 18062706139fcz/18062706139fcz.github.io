@@ -32,10 +32,30 @@ test.describe("standalone DeerFlow Book", () => {
 
     const tokenColors = await page
       .locator(".book-code .shiki span[style]")
-      .evaluateAll((tokens) => [
-        ...new Set(tokens.map((token) => getComputedStyle(token).color)),
-      ]);
+      .evaluateAll((tokens) => [...new Set(tokens.map((token) => getComputedStyle(token).color))]);
     expect(tokenColors.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test("switches every syntax token to the matching theme palette", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("deerflow-book-theme", "dark");
+    });
+    await page.goto("/chapter/02");
+
+    const colors = () =>
+      page
+        .locator(".book-code .shiki span[style]")
+        .evaluateAll((tokens) => [
+          ...new Set(tokens.map((token) => getComputedStyle(token).color)),
+        ]);
+
+    const darkColors = await colors();
+    await page.getByRole("button", { name: "切换为浅色模式" }).click();
+    const lightColors = await colors();
+
+    expect(darkColors.length).toBeGreaterThanOrEqual(4);
+    expect(lightColors.length).toBeGreaterThanOrEqual(4);
+    expect(lightColors).not.toEqual(darkColors);
   });
 
   test("pins and copies source while keeping theme preference", async ({ page }) => {

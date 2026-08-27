@@ -30,7 +30,5 @@ export default async function EnglishChapterPage({ params }: ChapterPageProps) {
   const chapter = getChapter(slug);
   if (!chapter) notFound();
   const highlightedSnippets = await highlightChapterSnippets(chapter);
-  return (
-    <BookReader chapter={chapter} highlightedSnippets={highlightedSnippets} language="en" />
-  );
+  return <BookReader chapter={chapter} highlightedSnippets={highlightedSnippets} language="en" />;
 }

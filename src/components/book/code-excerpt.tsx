@@ -80,10 +80,7 @@ export function CodeExcerpt({
           </button>
         </div>
       </figcaption>
-      <div
-        className="book-code-highlight"
-        dangerouslySetInnerHTML={{ __html: highlightedCode }}
-      />
+      <div className="book-code-highlight" dangerouslySetInnerHTML={{ __html: highlightedCode }} />
     </figure>
   );
 }

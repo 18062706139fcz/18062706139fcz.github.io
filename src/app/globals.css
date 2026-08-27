@@ -17,6 +17,10 @@ html[data-book-theme="light"] .deer-book {
   --book-line: rgba(25, 32, 25, 0.16);
   --book-accent: #3d6f2a;
   --book-accent-soft: rgba(61, 111, 42, 0.1);
+  --book-code-bg: #ece8dd;
+  --book-code-line: rgba(35, 41, 35, 0.16);
+  --book-code-comment: #777a72;
+  --book-code-tool: rgba(255, 255, 255, 0.32);
 }
 
 html[data-book-theme="light"] .book-reader-bar {
@@ -34,11 +38,6 @@ html[data-book-theme="light"] .book-cover-map {
   background: rgba(244, 240, 230, 0.78);
 }
 
-html[data-book-theme="light"] .book-code-static pre,
-html[data-book-theme="light"] .book-code pre {
-  color: #294a24;
-}
-
 .deer-book {
   --book-bg: #0c100e;
   --book-panel: #111714;
@@ -47,6 +46,10 @@ html[data-book-theme="light"] .book-code pre {
   --book-line: rgba(219, 238, 218, 0.14);
   --book-accent: #b7f562;
   --book-accent-soft: rgba(183, 245, 98, 0.12);
+  --book-code-bg: #19191c;
+  --book-code-line: rgba(232, 232, 236, 0.13);
+  --book-code-comment: #858791;
+  --book-code-tool: rgba(255, 255, 255, 0.045);
   min-height: 100vh;
   background: var(--book-bg);
   color: var(--book-ink);
@@ -664,31 +667,41 @@ html[data-book-theme="light"] .book-code pre {
   padding-left: 24px;
 }
 
-.book-code-static,
 .book-code {
+  position: relative;
   margin: 34px 0;
   overflow: hidden;
-  border: 1px solid var(--book-line);
-  background: var(--book-panel);
+  border: 1px solid var(--book-code-line);
+  border-radius: 16px;
+  background: var(--book-code-bg);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.035),
+    0 14px 40px rgba(0, 0, 0, 0.06);
 }
 
-.book-code-static figcaption,
 .book-code figcaption {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 15px;
-  border-bottom: 1px solid var(--book-line);
-  color: var(--book-muted);
+  min-height: 38px;
+  padding: 9px 12px 3px 16px;
+  color: var(--book-code-comment);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
+  font-style: italic;
 }
 
 .book-code figcaption > a {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
+  color: inherit;
+}
+
+.book-code figcaption > a::before {
+  color: color-mix(in srgb, var(--book-code-comment) 75%, transparent);
+  content: "#";
 }
 
 .book-code figcaption > a span {
@@ -700,30 +713,72 @@ html[data-book-theme="light"] .book-code pre {
 .book-code figcaption > div {
   display: flex;
   flex: 0 0 auto;
-  gap: 4px;
+  gap: 5px;
+  padding-left: 12px;
 }
 
 .book-code button {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 29px;
+  height: 29px;
   padding: 0;
-  border: 1px solid var(--book-line);
-  background: transparent;
-  color: var(--book-muted);
+  border: 1px solid var(--book-code-line);
+  border-radius: 8px;
+  background: var(--book-code-tool);
+  color: var(--book-code-comment);
   cursor: pointer;
   place-items: center;
 }
 
-.book-code-static pre,
 .book-code pre {
   margin: 0;
-  padding: 22px;
+  padding: 8px 18px 22px;
   overflow-x: auto;
-  color: #d8f5bd;
+  background: transparent !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-  line-height: 1.75;
+  font-size: 12.5px;
+  line-height: 1.72;
+  tab-size: 4;
+}
+
+.book-code .shiki span {
+  background: transparent !important;
+}
+
+html[data-book-theme="dark"] .book-code .shiki,
+html[data-book-theme="dark"] .book-code .shiki span {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+.book-code .shiki code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+
+.book-code .shiki:focus-visible {
+  border-radius: 0 0 14px 14px;
+  outline: 1px solid color-mix(in srgb, var(--book-code-comment) 70%, transparent);
+  outline-offset: -2px;
+}
+
+.book-article p > code,
+.book-article li > code {
+  padding: 0.12em 0.38em;
+  border-radius: 4px;
+  background: rgba(125, 146, 255, 0.14);
+  color: #aebdff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+}
+
+html[data-book-theme="light"] .book-article p > code,
+html[data-book-theme="light"] .book-article li > code {
+  background: rgba(83, 105, 201, 0.1);
+  color: #455bb8;
 }
 
 .book-code.is-compact {
@@ -732,7 +787,7 @@ html[data-book-theme="light"] .book-code pre {
 
 .book-code.is-compact pre {
   max-height: calc(100vh - 230px);
-  padding: 16px;
+  padding: 7px 14px 17px;
   font-size: 11px;
   line-height: 1.65;
   white-space: pre;

@@ -24,6 +24,7 @@
 ### Task 1: Build the server-side dual-theme highlighter
 
 **Files:**
+
 - Create: `src/lib/code-highlighter.ts`
 - Modify: `src/content/book/types.ts`
 - Create: `tests/unit/code-highlighter.test.ts`
@@ -111,6 +112,7 @@ git commit -m "feat: add dual-theme source highlighting"
 ### Task 2: Feed highlighted markup into all code-card surfaces
 
 **Files:**
+
 - Modify: `src/app/chapter/[chapter]/page.tsx`
 - Modify: `src/app/en/chapter/[chapter]/page.tsx`
 - Modify: `src/components/book/book-reader.tsx`
@@ -122,9 +124,9 @@ git commit -m "feat: add dual-theme source highlighting"
 Extend the existing chapter route test:
 
 ```ts
-const tokenColors = await page.locator(".book-code .shiki span[style]").evaluateAll((tokens) =>
-  [...new Set(tokens.map((token) => getComputedStyle(token).color))],
-);
+const tokenColors = await page
+  .locator(".book-code .shiki span[style]")
+  .evaluateAll((tokens) => [...new Set(tokens.map((token) => getComputedStyle(token).color))]);
 expect(tokenColors.length).toBeGreaterThanOrEqual(4);
 ```
 
@@ -162,10 +164,7 @@ This applies to inline article cards and the pinned rail.
 Add `highlightedCode: string` to the props and replace the plain `<pre><code>` with:
 
 ```tsx
-<div
-  className="book-code-highlight"
-  dangerouslySetInnerHTML={{ __html: highlightedCode }}
-/>
+<div className="book-code-highlight" dangerouslySetInnerHTML={{ __html: highlightedCode }} />
 ```
 
 Keep `navigator.clipboard.writeText(snippet.code)` unchanged so copied text never contains labels or HTML.
@@ -186,6 +185,7 @@ git commit -m "feat: render highlighted code across book surfaces"
 ### Task 3: Match the reference card chrome and verify both themes
 
 **Files:**
+
 - Modify: `src/app/globals.css`
 - Modify: `src/components/book/code-excerpt.tsx`
 - Modify: `tests/e2e/book.spec.ts`
@@ -201,9 +201,9 @@ Capture computed token colors before and after theme toggle and assert both sets
 
 ```ts
 const colors = () =>
-  page.locator(".book-code .shiki span[style]").evaluateAll((tokens) =>
-    [...new Set(tokens.map((token) => getComputedStyle(token).color))],
-  );
+  page
+    .locator(".book-code .shiki span[style]")
+    .evaluateAll((tokens) => [...new Set(tokens.map((token) => getComputedStyle(token).color))]);
 const darkColors = await colors();
 await page.getByRole("button", { name: "切换为浅色模式" }).click();
 const lightColors = await colors();
@@ -253,6 +253,7 @@ git commit -m "style: align source cards with reference book"
 ### Task 4: Final review and handoff
 
 **Files:**
+
 - Review: all files changed since `4791504`
 
 - [ ] **Step 1: Run fresh completion verification**
