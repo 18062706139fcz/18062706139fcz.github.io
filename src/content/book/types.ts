@@ -6,6 +6,8 @@ export type BookSnippet = {
   code: string;
 };
 
+export type HighlightedSnippetMap = Record<string, string>;
+
 export type BookSection = {
   id: string;
   title: string;
