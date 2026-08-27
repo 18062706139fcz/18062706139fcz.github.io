@@ -69,6 +69,10 @@ describe("chapter rich text", () => {
     for (const entity of expected) {
       expect(html, entity).toContain(`<code class="book-inline-code">${entity}</code>`);
     }
+    expect(html).toContain(
+      '<code class="book-inline-code">checkpoint_id</code>/<code class="book-inline-code">checkpoint</code>',
+    );
+    expect(html).not.toContain('<code class="book-inline-code">/checkpoint</code>');
     expect(html).not.toContain('<code class="book-inline-code">worker</code>');
     expect(html.replace(/<[^>]+>/g, "")).toBe(text);
   });
