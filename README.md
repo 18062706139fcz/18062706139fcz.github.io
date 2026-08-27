@@ -22,6 +22,10 @@ pnpm build
 
 `pnpm build` 会在 `out/` 生成可部署到任意静态托管服务的站点文件。
 
+## 线上发布
+
+站点发布在 <https://18062706139fcz.github.io/>。推送到 `master` 后，GitHub Actions 会自动构建并更新 GitHub Pages；也可以在仓库的 Actions 页面手动运行发布工作流。
+
 ## 内容与设计
 
 - 10 个中文完整章节，并提供对应英文概要
