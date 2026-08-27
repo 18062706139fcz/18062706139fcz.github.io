@@ -43,9 +43,10 @@ describe("code highlighter", () => {
       "python",
     );
 
-    const lightColors = [...html.matchAll(/(?:^|;)color:(#[0-9A-Fa-f]{6})/g)].map(
-      ([, color]) => color,
-    );
+    const lightColors = [...html.matchAll(/style="([^"]*)"/g)].flatMap(([, style]) => {
+      const color = style.match(/(?:^|;)color:(#[0-9A-Fa-f]{6})/);
+      return color ? [color[1]] : [];
+    });
     const darkColors = [...html.matchAll(/--shiki-dark:(#[0-9A-Fa-f]{6})/g)].map(
       ([, color]) => color,
     );

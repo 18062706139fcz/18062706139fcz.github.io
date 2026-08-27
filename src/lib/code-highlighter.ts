@@ -85,7 +85,7 @@ const lightTheme = {
     },
     {
       scope: ["entity.name.function.decorator", "meta.function.decorator", "punctuation.decorator"],
-      settings: { foreground: "#436FA8" },
+      settings: { foreground: "#3D679F" },
     },
   ],
 };
