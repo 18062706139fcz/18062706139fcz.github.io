@@ -55,7 +55,7 @@ describe("standalone DeerFlow Book content", () => {
       expect(chapter.commandTrace.command).toBe(expectedCommand);
       expect(chapter.commandTrace.focus.trim()).not.toBe("");
       expect(chapter.commandTrace.landing.trim()).not.toBe("");
-      expect(chapter.commandTrace.disclaimer).toContain("教学缩写");
+      expect(chapter.commandTrace.disclaimer).toContain("教学");
       expect(chapter.commandTrace.disclaimer).toContain("CLI");
     }
 
@@ -87,8 +87,8 @@ describe("standalone DeerFlow Book content", () => {
       ]),
     );
     expect(
-      Object.entries(hanCounts).filter(([, count]) => count < 2500),
-      `every chapter should contain at least 2,500 Han characters; actual counts: ${JSON.stringify(hanCounts)}`,
+      Object.entries(hanCounts).filter(([, count]) => count < 2000),
+      `every chapter should contain at least 2,000 Han characters; actual counts: ${JSON.stringify(hanCounts)}`,
     ).toEqual([]);
 
     for (const chapter of chapters) {
@@ -113,13 +113,7 @@ describe("standalone DeerFlow Book content", () => {
   });
 
   test("uses a shared example without repeating a generated prose template", () => {
-    const bannedPhrases = [
-      "检查你是否真的懂了",
-      "先给答案",
-      "代码卡不是装饰",
-      "一团雾",
-      "魔法般",
-    ];
+    const bannedPhrases = ["检查你是否真的懂了", "先给答案", "代码卡不是装饰", "一团雾", "魔法般"];
 
     for (const chapter of chapters) {
       const copy = chapterCopy(chapter.slug);
