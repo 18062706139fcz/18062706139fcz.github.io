@@ -8,6 +8,18 @@ export type BookSnippet = {
 
 export type HighlightedSnippetMap = Record<string, string>;
 
+export type BookDiagram = {
+  title: string;
+  caption: string;
+  kind: "flow" | "loop" | "layers";
+  steps: [
+    { label: string; detail: string },
+    { label: string; detail: string },
+    { label: string; detail: string },
+    { label: string; detail: string },
+  ];
+};
+
 export type BookSection = {
   id: string;
   title: string;
@@ -25,6 +37,7 @@ export type BookChapter = {
   dek: string;
   englishTitle: string;
   englishSummary: string;
+  diagram: BookDiagram;
   map: string[];
   englishMap: string[];
   snippets: BookSnippet[];

@@ -36,6 +36,23 @@ test.describe("standalone DeerFlow Book", () => {
     expect(tokenColors.length).toBeGreaterThanOrEqual(4);
   });
 
+  test("renders an accessible four-step concept diagram", async ({ page }) => {
+    await page.goto("/chapter/04");
+
+    const diagram = page.getByRole("figure", { name: "上下文生命周期" });
+    await expect(diagram).toBeVisible();
+    await expect(diagram.locator("li")).toHaveCount(4);
+    await expect(diagram).toContainText("动态上下文");
+    await expect(diagram).toContainText("长期记忆");
+  });
+
+  test("backs every chapter four section with real source", async ({ page }) => {
+    await page.goto("/chapter/04");
+
+    await expect(page.locator("#chapter-article .book-code")).toHaveCount(5);
+    await expect(page.getByRole("link", { name: /查看.*memory_middleware\.py.*源码/ })).toBeVisible();
+  });
+
   test("switches every syntax token to the matching theme palette", async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem("deerflow-book-theme", "dark");

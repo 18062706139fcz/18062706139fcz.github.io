@@ -20,10 +20,21 @@ describe("standalone DeerFlow Book content", () => {
       );
       expect(copy.match(/[\u3400-\u9fff]/g)?.length ?? 0).toBeGreaterThanOrEqual(900);
       expect(chapter.sections.length).toBeGreaterThanOrEqual(4);
-      expect(chapter.snippets.length).toBeGreaterThanOrEqual(2);
+      expect(chapter.snippets.length).toBeGreaterThanOrEqual(4);
+      expect(chapter.sections.filter((section) => section.snippetId).length).toBeGreaterThanOrEqual(
+        4,
+      );
+      expect(chapter.diagram.steps).toHaveLength(4);
+      expect(chapter.diagram.title.trim()).not.toBe("");
+      expect(chapter.diagram.caption.trim()).not.toBe("");
+      for (const step of chapter.diagram.steps) {
+        expect(step.label.trim()).not.toBe("");
+        expect(step.detail.trim()).not.toBe("");
+      }
       expect(chapter.map).toHaveLength(4);
       expect(chapter.englishMap).toHaveLength(4);
     }
+    expect(getChapter("04")?.sections.every((section) => section.snippetId)).toBe(true);
     expect(getChapter("02")?.title).toBe("一次任务的全程");
     expect(getChapter("99")).toBeUndefined();
   });
