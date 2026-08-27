@@ -263,6 +263,37 @@ test.describe("three-chapter DeerFlow Book", () => {
     await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
   });
 
+  test("expands pinned source to the right without creating page overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/chapter/02");
+
+    const pinned = page.getByTestId("pinned-code");
+    const before = await pinned.evaluate((node) => node.getBoundingClientRect().toJSON());
+    await pinned.hover();
+    await expect
+      .poll(() => pinned.evaluate((node) => node.getBoundingClientRect().width))
+      .toBeGreaterThan(before.width + 150);
+
+    const expanded = await pinned.evaluate((node) => node.getBoundingClientRect().toJSON());
+    expect(Math.abs(expanded.left - before.left)).toBeLessThanOrEqual(1);
+    expect(expanded.right).toBeLessThanOrEqual(1896);
+
+    const dimensions = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+
+    await page.mouse.move(20, 20);
+    await expect
+      .poll(() => pinned.evaluate((node) => node.getBoundingClientRect().width))
+      .toBeLessThanOrEqual(before.width + 1);
+    await pinned.getByRole("button", { name: /复制.*源码/ }).focus();
+    await expect
+      .poll(() => pinned.evaluate((node) => node.getBoundingClientRect().width))
+      .toBeGreaterThan(before.width + 150);
+  });
+
   test("offers honest English summaries from the three-chapter shell", async ({ page }) => {
     await page.goto("/chapter/01");
     await page.getByRole("link", { name: "Switch to English" }).click();

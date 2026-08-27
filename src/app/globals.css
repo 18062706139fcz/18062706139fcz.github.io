@@ -592,6 +592,10 @@ html[data-book-theme="light"] .book-cover-map {
   min-width: 0;
 }
 
+.book-pin-rail [data-testid="pinned-code"] {
+  width: 100%;
+}
+
 .book-pin-heading {
   margin-bottom: 14px;
 }
@@ -2133,6 +2137,38 @@ html.no-js .book-code .shiki span {
 
 .book-code.is-compact .line::before {
   content: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 1121px) {
+  .book-pin-rail {
+    z-index: 30;
+    overflow: visible;
+  }
+
+  .book-pin-rail [data-testid="pinned-code"] {
+    position: relative;
+    width: 300px;
+    transform-origin: left center;
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: width;
+  }
+
+  .book-pin-rail [data-testid="pinned-code"]:is(:hover, :focus-within) {
+    width: clamp(300px, calc(50vw - 396px), 720px);
+  }
+
+  .book-pin-rail [data-testid="pinned-code"] .book-code {
+    transition:
+      border-color 160ms ease,
+      box-shadow 220ms ease;
+  }
+
+  .book-pin-rail [data-testid="pinned-code"]:is(:hover, :focus-within) .book-code {
+    border-color: color-mix(in srgb, var(--book-accent) 32%, var(--book-code-line));
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.035),
+      0 24px 72px rgba(0, 0, 0, 0.22);
+  }
 }
 
 .book-mobile-toc-layer {
