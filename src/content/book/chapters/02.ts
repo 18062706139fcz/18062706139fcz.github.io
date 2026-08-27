@@ -27,7 +27,7 @@ const chapter: BookChapter = {
       language: "python",
       label: "thread_runs.py · stream_run",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/app/gateway/routers/thread_runs.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/app/gateway/routers/thread_runs.py",
       code: `bridge = get_stream_bridge(request)
 run_mgr = get_run_manager(request)
 record = await start_run(body, thread_id, request)
@@ -41,10 +41,10 @@ return StreamingResponse(
       language: "python",
       label: "thread_runs.py · create_run",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/app/gateway/routers/thread_runs.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/app/gateway/routers/thread_runs.py",
       code: `@router.post("/{thread_id}/runs", response_model=RunResponse)
 @require_permission("runs", "create", owner_check=True, require_existing=True)
-async def create_run(thread_id: str, body: RunCreateRequest, request: Request) -> RunResponse:
+async def create_run(thread_id: ThreadId, body: RunCreateRequest, request: Request) -> RunResponse:
     """Create a background run (returns immediately)."""
     record = await start_run(body, thread_id, request)
     return _record_to_response(record)`,
@@ -54,22 +54,24 @@ async def create_run(thread_id: str, body: RunCreateRequest, request: Request) -
       language: "python",
       label: "runtime/runs/worker.py · graph stream",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/runs/worker.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/runs/worker.py",
       code: `single_mode = lg_modes[0]
-async for chunk in agent.astream(graph_input, config=runnable_config, stream_mode=single_mode):
+async for chunk in agent.astream(input_payload, config=stream_config, stream_mode=single_mode):
     if record.abort_event.is_set():
         logger.info("Run %s abort requested — stopping", run_id)
         break
-    llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk)
+    llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk, pre_existing_message_ids)
     sse_event = _lg_mode_to_sse_event(single_mode)
-    await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))`,
+    await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))
+    if single_mode == "custom":
+        await subagent_events.add(chunk)`,
     },
     {
       id: "02-event-contract",
       language: "python",
       label: "runtime/events/store/base.py · RunEventStore",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/events/store/base.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/events/store/base.py",
       code: `@abc.abstractmethod
 async def put(
     self,
@@ -104,8 +106,9 @@ async def put(
       eyebrow: "入口",
       paragraphs: [
         "start_run 收到请求后，会规范化 input 里的消息、config 和 context，补充 thread_id 等运行信息，再交给 RunManager。这里的“规范化”不是重新写用户问题，而是把 SDK 可能传来的消息结构整理成后端能稳定处理的 HumanMessage 和图输入。",
-        "固定 commit 的执行路径会实际消费 assistant_id、input、config、context、metadata、stream_mode、stream_subgraphs、interrupt_before、interrupt_after、on_disconnect 与 multitask_strategy。比如 stream_subgraphs 决定子图事件是否进入流，interrupt_before 和 interrupt_after 会传入图执行边界。这些是代码真正读取的字段。",
-        "同一个请求模型里还有 checkpoint_id、checkpoint、after_seconds 和 on_completion 等兼容字段，但当前 start_run 没有把它们接到执行路径。因此不能说 checkpoint_id 会恢复指定检查点，不能说 after_seconds 会延迟执行，也不能说 on_completion 会在结束后回调。能被 Pydantic 接收，不等于行为已经存在。",
+        "当前执行路径会实际消费 assistant_id、input、config、context、metadata、checkpoint_id/checkpoint、stream_mode、stream_subgraphs、interrupt_before、interrupt_after、on_disconnect 与 multitask_strategy。比如 checkpoint 会先被校验确实属于当前 thread，再把 checkpoint_id 和 namespace 写入 RunnableConfig；delta checkpoint mode 还会在 worker 中把分叉恢复线性化。",
+        "after_seconds 和 on_completion 仍是诚实的兼容占位：模型只接受 None，其他值在创建 Run 前返回 422。stream_resumable 也只接受 SDK 默认的 null/false，表示当前提供的是非 resumable stream。能在字段列表中看到名字，不等于任意取值都已经有行为。",
+        "这条验证边界很重要：它让客户端在工作尚未登记前就得到清楚错误，不会留下一个永远无法执行、却已经占用 run_id 的假任务。",
         "入口也先做权限和线程存在性检查。代码上的 owner_check 并非文档装饰：如果用户无权使用这个 thread_id，请求应在创建 Run 前失败。sales-notes.pdf 所属的上传空间、线程状态和后续 Artifact 都依赖同一个身份边界，不能等 Agent 开始读文件后才补做验证。",
       ],
       snippetId: "02-stream-endpoint",
@@ -117,8 +120,8 @@ async def put(
       paragraphs: [
         "RunManager.create_or_reject 先处理同一线程已有活跃 Run 的情况，再创建并保存新的 RunRecord。初始状态通常从 pending 走向 running，记录里有 run_id、thread_id、创建时间、配置和元数据。只有这份管理事实建立后，服务端才通过 asyncio.create_task(run_agent(...)) 启动真正执行。",
         "为什么顺序不能反过来？假如先启动模型，模型可能已经读取 sales-notes.pdf，RunStore 却还没有对应记录。此时页面订阅、取消请求或进程异常都找不到统一身份。先登记意味着后续事件、checkpoint 与最终状态都有 run_id 可以关联，即使执行在很早阶段失败，也能留下“这次工作曾经存在”。",
-        "并发策略也在这里落地。固定版本支持 reject、interrupt 和 rollback：拒绝新工作、先打断旧 Run，或尝试把线程状态退回旧 Run 开始前的快照。enqueue 虽然出现在协议中，但 RunManager 会返回 501，尚未实现真正排队。文档若只读字段名，很容易虚构出不存在的调度器。",
-        "需要再强调一次：RunRecord 不是 task。记录可以存在数据库里，task 和 abort_event 却只存在创建它们的当前进程内。数据库里看到 running，只能证明最后写入的管理状态是 running，不能单凭这一列证明某个 worker 里仍有协程在推进。",
+        "并发策略也在这里落地。当前请求模型只允许 reject、interrupt 和 rollback：拒绝新工作、请求旧 Run 中断，或把线程恢复到旧 Run 开始前快照。enqueue 不在 Literal 允许集合中，提交它会在 Pydantic 边界直接 422；这比先创建 Run 再返回 501 更早、更清楚。",
+        "需要再强调一次：RunRecord 不是 task。task 和 abort_event 仍属于 owner 进程，但持久记录现在还包含 owner_worker_id 与 lease_expires_at。数据库里看到 running 时，应同时检查租约是否在续期；过期记录会由 peer 原子接管结算权并标成 error，而不是从 checkpoint 自动续跑。",
       ],
       snippetId: "02-agent-stream",
     },
@@ -143,8 +146,8 @@ async def put(
       paragraphs: [
         "POST /runs 适合只想拿到 run_id 的调用方：创建后立即返回，客户端稍后 list 或 get。POST /runs/stream 仍然先调用同一个 start_run，但返回 StreamingResponse，让 sse_consumer 边等 bridge 边输出事件。POST /runs/wait 则替调用方等待终态，再返回结果。三种方式共享运行事实，不是三套 Agent。",
         "流式模式最容易造成误会。浏览器收到一段 AIMessage，并不代表 Run 已完成；它可能只是模型说明即将搜索。收到工具事件也不等于 sales-review.md 已登记。只有执行循环停止、worker 完成结算、RunRecord 写入终态，并向 bridge 发布 end 后，调用方才得到完整的结束语义。",
-        "stream_mode 决定 chunk 的形状，stream_subgraphs 决定是否包含子图路径；前端启用 streamSubgraphs 后，后续 Sub-agent 的事件才有机会沿同一条流呈现。streamResumable 则让 SDK 在连接层使用可恢复的流协议，但恢复的是事件读取位置，不是重新创建或接管 Agent task。",
-        "如果页面断开而 on_disconnect 选择 continue，后台 task 可以继续；选择 cancel 时会触发停止路径。这里的“继续”依赖原 worker 仍活着，并不意味着任意新进程都能从数据库接管。接口消费方式改变的是等待和观察，不改变执行所有权。",
+        "stream_mode 决定 chunk 的形状，stream_subgraphs 决定是否包含子图路径；前端启用 streamSubgraphs 后，Sub-agent 的子图事件才有机会沿同一条流呈现。当前 stream_resumable=false 只是 SDK 的非可恢复默认值；页面自己的 SSE Last-Event-ID 重放属于 StreamBridge 协议，不能用这个请求字段虚构另一套恢复能力。",
+        "如果页面断开而 on_disconnect 选择 continue，owner worker 的后台 task 可以继续；选择 cancel 时会触发本地或持久取消请求。共享 RunStore 与 lease 能让非 owner 安全请求取消或结算过期 Run，但不会把活的 asyncio task 迁移到另一个进程。接口消费方式改变的是等待和观察，不改变执行对象。",
         "/runs/wait 也不应被理解成同步执行模型。它仍然先创建后台 Run，再由等待逻辑观察终态；区别只是 HTTP 调用方愿意把连接保持到结算完成。这样 cancel、事件、RunStore 和 Agent 图仍共用同一条主链，不会因为客户端选择等待方式而产生另一套生命周期。",
       ],
     },
@@ -154,7 +157,7 @@ async def put(
       eyebrow: "失败现场 · 如果没有它",
       paragraphs: [
         "设想 RunRecord 已写成 running，worker 随后被系统终止。浏览器重连能查到这条记录，却收不到新的 chunk；另一个 worker 的 RunManager 也没有对应 task。此时“数据库持久化了 Run”是真的，“工作仍在执行”却是假的。两句话并不矛盾，因为它们描述不同层的事实。",
-        "SQLite Gateway 启动时会运行有限的孤儿对账，把持久层仍为 pending 或 running、但当前进程没有本地 task 的记录标为 error。它做的是修正管理状态，不是恢复图、更不是跨 worker takeover。多 worker 取消同样受进程内所有权限制，第 8 章会给出排查顺序。",
+        "启用持久 RunStore 与 ownership 后，owner 周期性续租；peer 只对过期或 NULL lease 的 pending/running 记录做原子 takeover，并把它们结算为 error。它修正的是管理状态与终止收据，不会从 checkpoint 恢复图执行。第 10 章会把租约、Redis 流和两套游标分开。",
         "如果没有先登记 Run，故障后甚至没有 run_id 可查，只剩一条断掉的 HTTP 请求。如果没有独立事件连接，页面必须一直占着创建请求才能看进度；如果没有终态结算，最后一个文本 chunk 会被误当成全部工作成功，文件登记或 journal flush 失败会被隐藏。",
         "正确的故障问题不是笼统问“Agent 活着吗”，而是分别问：RunRecord 最后状态是什么？当前 worker 是否有 task？StreamBridge 是否还有该 run_id 的事件？checkpoint 是否留下图状态？sales-review.md 是否写入 outputs 并登记 Artifact？问题一拆开，running 卡住就不再是一团雾。",
       ],
@@ -170,8 +173,8 @@ async def put(
       ],
       bullets: [
         "HTTP 创建请求已经返回 200，为什么 sales-review.md 仍可能完全没有开始生成？",
-        "RunRecord 在数据库里显示 running，为什么不能据此断定当前进程仍有 Agent task？",
-        "enqueue 出现在请求模型里，为什么仍不能说固定版本已经支持排队执行？",
+        "RunRecord 在数据库里显示 running，为什么还必须检查 owner_worker_id 与 lease_expires_at？",
+        "checkpoint_id 已经能选择恢复点，而 after_seconds 仍只能是 None；为什么同在请求模型里却不能按同一种方式理解？",
       ],
     },
   ],

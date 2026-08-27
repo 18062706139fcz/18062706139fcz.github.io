@@ -27,7 +27,7 @@ const chapter: BookChapter = {
       language: "python",
       label: "lead_agent/agent.py · _resolve_model_name",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
       code: `if requested_model_name and app_config.get_model_config(requested_model_name):
     return requested_model_name
 
@@ -40,7 +40,7 @@ return default_model_name`,
       language: "python",
       label: "lead_agent/agent.py · _get_runtime_config",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
       code: `def _get_runtime_config(config: RunnableConfig) -> dict:
     """Merge legacy configurable options with LangGraph runtime context."""
     cfg = dict(config.get("configurable", {}) or {})
@@ -54,36 +54,35 @@ return default_model_name`,
       language: "python",
       label: "lead_agent/agent.py · middleware order",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
-      code: `resolved_app_config = app_config or get_app_config()
-middlewares = build_lead_runtime_middlewares(app_config=resolved_app_config, lazy_init=True)
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
+      code: `middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
 
 # Always inject current date (and optionally memory) as <system-reminder> into the
 # first HumanMessage to keep the system prompt fully static for prefix-cache reuse.
 from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
-middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))
-
-# Add summarization middleware if enabled
-summarization_middleware = _create_summarization_middleware(app_config=resolved_app_config)
-if summarization_middleware is not None:
-    middlewares.append(summarization_middleware)`,
+middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))`,
     },
     {
       id: "03-thread-state",
       language: "python",
       label: "agents/thread_state.py · ThreadState",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/thread_state.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/thread_state.py",
       code: `class ThreadState(AgentState):
-    sandbox: NotRequired[SandboxState | None]
+    sandbox: SandboxStateField
     thread_data: NotRequired[ThreadDataState | None]
     title: NotRequired[str | None]
     artifacts: Annotated[list[str], merge_artifacts]
     todos: Annotated[list | None, merge_todos]
+    goal: Annotated[GoalState | None, merge_goal]
     uploaded_files: NotRequired[list[dict] | None]
-    viewed_images: Annotated[dict[str, ViewedImageData], merge_viewed_images]  # image_path -> {base64, mime_type}
-    promoted: Annotated[PromotedTools | None, merge_promoted]`,
+    viewed_images: Annotated[dict[str, ViewedImageData], merge_viewed_images]  # image_path -> metadata (no base64)
+    promoted: Annotated[PromotedTools | None, merge_promoted]
+    delegations: Annotated[list[DelegationEntry], merge_delegations]
+    skill_context: Annotated[list[SkillEntry], merge_skill_context]
+    summary_text: NotRequired[str | None]
+    background_tasks: NotRequired[list[BackgroundTaskState]]`,
     },
   ],
   sections: [

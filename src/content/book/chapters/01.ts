@@ -27,7 +27,7 @@ const chapter: BookChapter = {
       language: "python",
       label: "agents/factory.py · create_deerflow_agent",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/factory.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/factory.py",
       code: `def create_deerflow_agent(
     model: BaseChatModel,
     tools: list[BaseTool] | None = None,
@@ -38,8 +38,11 @@ const chapter: BookChapter = {
     extra_middleware: list[AgentMiddleware] | None = None,
     plan_mode: bool = False,
     state_schema: type | None = None,
+    checkpoint_channel_mode: CheckpointChannelMode = "full",
+    checkpoint_snapshot_frequency: int | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     name: str = "default",
+    subagent_runtime: SubagentRuntime | None = None,
 ) -> CompiledStateGraph:`,
     },
     {
@@ -47,18 +50,28 @@ const chapter: BookChapter = {
       language: "python",
       label: "lead_agent/agent.py · tool assembly",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
       code: `raw_tools = get_available_tools(model_name=model_name, groups=agent_config.tool_groups if agent_config else None, subagent_enabled=subagent_enabled, app_config=resolved_app_config)
-filtered = filter_tools_by_skill_allowed_tools(raw_tools + extra_tools, skills_for_tool_policy)
-final_tools, setup = _assemble_deferred(filtered, enabled=resolved_app_config.tool_search.enabled)`,
+configured_tools = raw_tools + extra_tools
+if non_interactive:
+    configured_tools = [tool for tool in configured_tools if tool.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]
+authorization_candidates = [*configured_tools]
+if skill_setup.describe_skill_tool:
+    authorization_candidates.append(skill_setup.describe_skill_tool)
+if should_use_memory_tools(resolved_app_config.memory):
+    _append_memory_tools_without_name_conflicts(authorization_candidates)`,
     },
     {
       id: "01-run-request",
       language: "python",
       label: "gateway/routers/thread_runs.py · RunCreateRequest",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/app/gateway/routers/thread_runs.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/app/gateway/run_models.py",
       code: `class RunCreateRequest(BaseModel):
+    """Validated run request used by both HTTP and internal launch paths."""
+
+    model_config = ConfigDict(extra="forbid")
+
     assistant_id: str | None = Field(default=None, description="Agent / assistant to use")
     input: dict[str, Any] | None = Field(default=None, description="Graph input (e.g. {messages: [...]})")
     command: dict[str, Any] | None = Field(default=None, description="LangGraph Command")
@@ -69,7 +82,7 @@ final_tools, setup = _assemble_deferred(filtered, enabled=resolved_app_config.to
       language: "python",
       label: "runtime/runs/worker.py · RunContext",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/runs/worker.py",
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/runs/worker.py",
       code: `@dataclass(frozen=True)
 class RunContext:
     """Infrastructure dependencies for a single agent run.
@@ -84,7 +97,10 @@ class RunContext:
     event_store: Any | None = field(default=None)
     run_events_config: Any | None = field(default=None)
     thread_store: Any | None = field(default=None)
-    app_config: AppConfig | None = field(default=None)`,
+    mcp_task_repo: Any | None = field(default=None)
+    app_config: AppConfig | None = field(default=None)
+    extensions: Any | None = field(default=None)
+    checkpoint_channel_mode: CheckpointChannelMode = "full"`,
     },
   ],
   sections: [

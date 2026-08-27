@@ -4,11 +4,31 @@ test.describe("standalone DeerFlow Book", () => {
   test("renders the cover and all chapter links", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "读懂 DeerFlow" })).toBeVisible();
-    await expect(page.locator("[data-book-chapter]")).toHaveCount(8);
+    await expect(page.getByRole("heading", { name: "十章，一条完整控制流" })).toBeVisible();
+    await expect(page.locator("[data-book-chapter]")).toHaveCount(10);
     await expect(page.getByRole("link", { name: /一条消息如何变成一次 Run/ })).toHaveAttribute(
       "href",
       "/chapter/02/",
     );
+  });
+
+  test("puts Middleware and Memory in the main learning path", async ({ page }) => {
+    await page.goto("/chapter/04");
+    await expect(
+      page.getByRole("heading", { name: "Middleware 怎样控制 Agent 的每一步" }),
+    ).toBeVisible();
+    await expect(page.getByRole("figure", { name: "一条 Run 穿过四类控制关卡" })).toBeVisible();
+
+    await page.goto("/chapter/06");
+    await expect(
+      page.getByRole("heading", { name: "Memory 怎样让 DeerFlow 记住真正重要的事" }),
+    ).toBeVisible();
+    await expect(page.getByText("06 / 10", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /查看.*openviking_manager\.py.*源码/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /^上一章 · 05 / })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^下一章 · 07 / })).toBeVisible();
   });
 
   test("switches theme and enters English summaries from the cover", async ({ page }) => {
@@ -37,7 +57,7 @@ test.describe("standalone DeerFlow Book", () => {
   });
 
   test("renders an accessible four-step concept diagram", async ({ page }) => {
-    await page.goto("/chapter/04");
+    await page.goto("/chapter/05");
 
     const diagram = page.getByRole("figure", { name: "同一轮模型请求的六个来源" });
     await expect(diagram).toBeVisible();
@@ -52,7 +72,7 @@ test.describe("standalone DeerFlow Book", () => {
       page.getByRole("figure", { name: "一轮不是一次回答，而是一次状态变化" }),
     ).toHaveClass(/is-loop/);
 
-    await page.goto("/chapter/08");
+    await page.goto("/chapter/10");
     const layers = page.getByRole("figure", { name: "同一个 run_id 的四份事实" });
     await expect(layers).toHaveClass(/is-layers/);
     await expect(layers.getByRole("list")).toBeVisible();
@@ -63,7 +83,7 @@ test.describe("standalone DeerFlow Book", () => {
 
     await expect(page.locator("#chapter-article .book-code")).toHaveCount(5);
     await expect(
-      page.getByRole("link", { name: /查看.*memory_middleware\.py.*源码/ }),
+      page.getByRole("link", { name: /查看.*tool_error_handling_middleware\.py.*源码/ }).first(),
     ).toBeVisible();
   });
 
@@ -184,7 +204,7 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("opens an accessible mobile contents dialog without page overflow", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
-    await page.goto("/chapter/04");
+    await page.goto("/chapter/05");
 
     const menuButton = page.getByRole("button", { name: "打开本章目录" });
     await menuButton.click();
@@ -245,7 +265,7 @@ test.describe("standalone DeerFlow Book", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/chapter/04");
+    await page.goto("/chapter/05");
 
     await expect(page.getByRole("navigation", { name: "本章目录" })).toBeVisible();
     await expect(page.getByRole("link", { name: /状态快照：摘要前后/ })).toHaveAttribute(

@@ -1,195 +1,257 @@
 import type { BookChapter } from "../types";
 
+const commit = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
+const source = `https://github.com/bytedance/deer-flow/blob/${commit}/backend/packages/harness/deerflow`;
+
 const chapter: BookChapter = {
   slug: "06",
-  title: "什么时候该交给 Sub-agent",
-  subtitle: "隔离的是对话，继承的是工作边界",
-  dek: "为了完成 sales-review.md，Lead Agent 可以把市场、产品和渠道原因分别交给 Sub-agent 调查。子 Agent 不是第二个完整 DeerFlow，也不是复制父对话的分身；它获得一段自洽任务、受限工具和共享文件边界，在独立循环里工作后只把结果交回父 Agent。",
-  englishTitle: "Sub-agents",
+  title: "Memory 怎样让 DeerFlow 记住真正重要的事",
+  subtitle: "聊天记录、Checkpoint、摘要和长期记忆不是一回事",
+  dek: "这次 sales-review.md 做完以后，下一条新 Thread 还应该记得哪些信息？DeerFlow 的 Memory 不是把全部聊天永久塞回模型，而是把‘值得跨线程保留的内容’交给可替换后端，再在未来运行中有边界地召回。OpenViking 已经可以接入，但它与 DeerMem、OpenViking MCP 的职责并不相同。",
+  englishTitle: "Memory Beyond Chat History",
   englishSummary:
-    "A DeerFlow sub-agent is a bounded agent runtime with its own prompt, tools, skills, turn budget, cancellation state and token accounting. The task tool selects a registered configuration, narrows the assignment, shares only necessary sandbox and thread data, and returns a compact result to the lead agent.",
+    "DeerFlow separates transcript, checkpointed task state, context summaries, and long-term memory. Recall enters through DynamicContextMiddleware; post-agent capture enters through MemoryMiddleware; pre-compaction capture uses add_nowait. DeerMem is the default backend, while OpenViking is an optional middleware-mode remote backend with a distinct MCP integration surface.",
   diagram: {
-    title: "一次受限委派的四个边界",
+    title: "长期记忆有三条路径和一个边界",
     caption:
-      "父 Agent 交出局部问题；Executor 重建上下文；双方共享线程文件范围；最终字符串回到父循环。",
-    kind: "flow",
+      "运行开始时召回，运行结束后写入，摘要前紧急捕获；后端可以替换，但当前任务状态仍由 Thread/checkpoint 管。",
+    kind: "loop",
     steps: [
-      { label: "Parent", detail: "写出市场因素的自洽局部任务" },
-      { label: "task Tool", detail: "解析类型、限制并创建 Executor" },
-      { label: "Child loop", detail: "新消息列中独立调用模型与工具" },
-      { label: "Result", detail: "最终文本与文件路径回到父 Agent" },
+      { label: "Recall", detail: "后端返回与用户和 Agent 相关的记忆文本" },
+      { label: "Inject", detail: "DynamicContext 把它作为隐藏用户层内容加入本轮" },
+      { label: "Capture", detail: "MemoryMiddleware 在 Agent 结束后提交原始消息" },
+      { label: "Persist", detail: "DeerMem 更新事实，或 OpenViking 提交 Session" },
     ],
   },
-  map: ["task tool", "Subagent registry", "Executor loop", "Result back to lead"],
-  englishMap: ["Task tool", "Subagent registry", "Executor loop", "Result to lead"],
+  map: ["区分四种保存", "召回进入本轮", "完成后捕获", "后端负责持久化"],
+  englishMap: ["Transcript", "Checkpoint", "Summary", "Long-term memory"],
   snippets: [
     {
-      id: "06-task-tool",
+      id: "06-recall",
       language: "python",
-      label: "tools/builtins/task_tool.py",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/tools/builtins/task_tool.py",
-      code: `@tool("task", parse_docstring=True)
-async def task_tool(
-    runtime: Runtime,
-    description: str,
-    prompt: str,
-    subagent_type: str,
-    tool_call_id: Annotated[str, InjectedToolCallId],
-) -> str:`,
+      label: "middlewares/dynamic_context_middleware.py · memory recall",
+      sourceUrl: `${source}/agents/middlewares/dynamic_context_middleware.py`,
+      code: `injection_enabled = self._app_config.memory.injection_enabled if self._app_config else True
+memory_context = (
+    _get_memory_context(
+        self._agent_name,
+        app_config=self._app_config,
+        user_id=resolve_runtime_user_id(runtime),
+    )
+    if injection_enabled
+    else ""
+)
+current_date = _format_current_date()
+date_reminder = _format_current_date_reminder(current_date)
+
+memory_block = memory_context.strip() if memory_context else None
+
+return date_reminder, memory_block`,
     },
     {
-      id: "06-subagent-stream",
+      id: "06-capture",
       language: "python",
-      label: "subagents/executor.py · _aexecute",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/subagents/executor.py",
-      code: `async for chunk in agent.astream(state, config=run_config, context=context, stream_mode="values"):  # type: ignore[arg-type]
-    # Cooperative cancellation: check if parent requested stop.
-    # Note: cancellation is only detected at astream iteration boundaries,
-    # so long-running tool calls within a single iteration will not be
-    # interrupted until the next chunk is yielded.
-    if result.cancel_event.is_set():
-        logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} cancelled by parent")
-        result.try_set_terminal(
-            SubagentStatus.CANCELLED,
-            error="Cancelled by user",
-            token_usage_records=collector.snapshot_records(),
-        )`,
+      label: "middlewares/memory_middleware.py · after_agent capture",
+      sourceUrl: `${source}/agents/middlewares/memory_middleware.py`,
+      code: `@override
+def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | None:
+    """Queue conversation for memory update after agent completes."""
+    add_args = self._resolve_add_args(state, runtime)
+    if add_args is None:
+        return None
+    thread_id, messages, user_id, trace_id = add_args
+
+    # Hand raw messages to the manager; the backend filters to user + final-AI
+    # turns, validates, detects correction/reinforcement, and enqueues.
+    get_memory_manager().add(
+        thread_id,
+        messages,
+        agent_name=self._agent_name,
+        user_id=user_id,
+        trace_id=trace_id,
+    )
+
+    return None`,
     },
     {
-      id: "06-registry-resolution",
+      id: "06-pre-compaction",
       language: "python",
-      label: "subagents/registry.py · get_subagent_config",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/subagents/registry.py",
-      code: `# Step 1: Look up built-in, then fall back to custom_agents
-config = BUILTIN_SUBAGENTS.get(name)
-if config is None:
-    config = _build_custom_subagent_config(name, app_config=app_config)
-if config is None:
-    return None
+      label: "memory/summarization_hook.py · add_nowait before compaction",
+      sourceUrl: `${source}/agents/memory/summarization_hook.py`,
+      code: `def memory_flush_hook(event: SummarizationEvent) -> None:
+    """Flush messages about to be summarized into the memory queue.
 
-# Step 2: Apply per-agent overrides from config.yaml agents section.
-# Only explicit per-agent overrides are applied here. Global defaults
-# (timeout_seconds, max_turns at the top level) apply to built-in agents
-# but must NOT override custom agents' own values — custom agents define
-# their own defaults in the custom_agents section.
-subagents_config = _resolve_subagents_app_config(app_config)
-is_builtin = name in BUILTIN_SUBAGENTS
-agent_override = subagents_config.agents.get(name)
+    Thin, backend-agnostic entry: only the \`\`enabled\`\` + \`\`thread_id\`\` gate
+    and \`\`user_id\`\` resolution live here. The backend (via
+    \`\`manager.add_nowait\`\`) does the filtering, human/AI validation, and
+    correction/reinforcement detection.
+    """
+    if not get_memory_config().enabled or not event.thread_id:
+        return
 
-overrides = {}`,
+    user_id = resolve_runtime_user_id(event.runtime)
+    get_memory_manager().add_nowait(
+        event.thread_id,
+        list(event.messages_to_summarize),
+        agent_name=event.agent_name,
+        user_id=user_id,
+    )`,
     },
     {
-      id: "06-initial-state",
+      id: "06-openviking-boundary",
       language: "python",
-      label: "subagents/executor.py · _build_initial_state",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/subagents/executor.py",
-      code: `# Load skills as conversation items (Codex pattern)
-skills = await self._load_skills()
-filtered_tools = self._apply_skill_allowed_tools(skills)
-skill_messages = await self._load_skill_messages(skills)
-
-# Combine system_prompt and skills into a single SystemMessage.
-# Some LLM APIs reject multiple SystemMessages with
-# "System message must be at the beginning."
-system_parts: list[str] = []
-if self.config.system_prompt:
-    system_parts.append(self.config.system_prompt)
-for skill_msg in skill_messages:
-    system_parts.append(skill_msg.content)
-
-messages: list[Any] = []
-if system_parts:
-    messages.append(SystemMessage(content="\\n\\n".join(system_parts)))
-
-# Then the actual task
-messages.append(HumanMessage(content=task))`,
+      label: "memory/backends/openviking/openviking_manager.py · mode boundary",
+      sourceUrl: `${source}/agents/memory/backends/openviking/openviking_manager.py`,
+      code: `@classmethod
+def from_config(
+    cls,
+    backend_config: dict[str, Any] | None = None,
+    *,
+    mode: Literal["middleware", "tool"] = "middleware",
+    **host_hooks: Any,
+) -> OpenVikingMemoryManager:
+    if mode != "middleware":
+        raise ValueError("The OpenViking automatic-memory backend supports memory.mode='middleware' only; use OpenViking MCP for explicit model tools")
+    instance = cls(backend_config=backend_config or {}, mode=mode)
+    hidden_filter = host_hooks.get("should_keep_hidden_message")
+    instance._should_keep_hidden_message = hidden_filter if callable(hidden_filter) else None
+    return instance`,
+    },
+    {
+      id: "06-openviking-config",
+      language: "yaml",
+      label: "docs/OPENVIKING.md · minimal backend configuration",
+      sourceUrl: `https://github.com/bytedance/deer-flow/blob/${commit}/docs/OPENVIKING.md`,
+      code: `memory:
+  enabled: true
+  injection_enabled: true
+  shutdown_flush_timeout_seconds: 30
+  manager_class: openviking
+  mode: middleware
+  backend_config:
+    base_url: http://127.0.0.1:1933
+    owner_user_id: default
+    api_key_env: OPENVIKING_API_KEY
+    startup_policy: fail_fast
+    failure_policy:
+      read: fail_open
+      write: log_and_drop
+    retrieval:
+      top_k: 8
+      score_threshold: 0.25
+      max_injection_chars: 12000
+      content_mode: overview
+      injection_query: >-
+        user profile preferences important entities events ongoing goals
+        constraints and prior decisions`,
     },
   ],
   sections: [
     {
-      id: "delegation-is-a-tool-call",
-      title: "现场：把市场因素单独交出去调查",
-      eyebrow: "现场",
+      id: "four-boxes",
+      title: "先拆掉误区：保存了，不等于下次模型会想起来",
+      eyebrow: "四个盒子",
       paragraphs: [
-        "Lead Agent 已从 sales-notes.pdf 发现销售、产品和渠道三组线索。市场数据调研相对独立，它可以调用 task 工具，description 写“调查外部市场因素”，prompt 则明确时间范围、需要的证据、可用文件和返回格式。父 Agent 自己继续整理内部访谈。",
-        "先给答案：Sub-agent 适合能写成自洽输入、值得独立跑多轮、结果又能压缩回传的局部任务。只需要读一次文件或调一次 API 时，普通 Tool 更便宜；任务严重依赖父对话里的隐含语境时，留在 Lead Agent 更可靠。",
-        "Lead Agent 通过 task 工具发起委派。参数包含简短 description、完整 prompt 和 subagent_type。description 用于进度与记录，prompt 是执行者真正收到的任务，type 则从注册表选择配置。三者分开，避免把 UI 标题当作工作说明。",
-        "对模型而言，委派仍是一种工具调用，因此会进入普通的参数校验、权限、事件和 ToolMessage 流程。对运行时而言，它比普通工具更重：需要创建 Agent、装配模型与工具、维护取消状态、统计 token，并可能持续多个轮次。",
-        "task_tool 代码片段的输入包含 runtime、description、prompt、subagent_type 与注入的 tool_call_id，输出是一段字符串。下一位消费者是父 Agent 的 ToolMessage。虽然调用形式像普通工具，内部却会创建 SubagentExecutor 并运行另一条 Agent 图。",
-        "好的委派 prompt 应包含目标、输入、边界和期望输出，而不是只说帮我研究。子 Agent 不自动拥有父 Agent 的全部思考过程；任务写得不自洽，它只能重新探索或返回缺信息。委派质量首先是接口设计问题。",
+        "这条 Thread 中，用户上传 sales-notes.pdf，Agent 搜索资料并写出 sales-review.md。聊天历史保存了双方说过什么；ThreadState 和 checkpoint 保存当前任务走到哪、有哪些 ToolMessage 和 Artifact；摘要把较旧消息压成适合当前窗口的短表示；长期 Memory 只保存未来线程仍值得知道的稳定信息。",
+        "这四者经常被一句‘系统有记忆’混在一起。最直接的区分方法是问保存对象和使用时间：历史面向回看，checkpoint 面向恢复当前图，摘要面向让同一 Thread 继续推理，长期记忆面向未来 Thread 减少重复解释。",
+        "例如‘本次报告还缺渠道数据’是当前任务状态，适合 todo 或 checkpoint；‘用户偏好报告先给结论、再给证据’可能跨任务稳定，适合长期记忆；sales-notes.pdf 的完整内容属于文件与当前上下文，不应该因为出现过一次就永久注入所有对话。",
+        "保存也不等于模型可见。数据库里存在一条历史消息，如果当前 Context builder 没把它放进 provider 请求，模型仍然看不到；OpenViking 服务器里存在一段记忆，如果召回失败或 injection_enabled 关闭，本轮同样不会出现。Memory 要同时解释写入与读取，不能只看存储文件。",
+        "反过来，模型本轮看见某段摘要，也不证明它已经进入长期记忆。摘要可以在 checkpoint 中帮助当前任务延续，进程却可能在异步记忆更新前退出。把‘我刚才还能回答’当作‘下个线程一定记得’，是最常见的错误期待。",
+        "所以排查 Memory 的第一步不是搜索 memory 目录，而是先确定你期待的是哪一个盒子。期待恢复未完成任务，就查 Thread/checkpoint；期待跨线程偏好，就查长期 Memory；期待本轮看见上传文件，就查 Context 与 Uploads。",
       ],
-      snippetId: "06-task-tool",
     },
     {
-      id: "registry-selects-runtime",
-      title: "subagent_type 选择的是整套运行配置",
-      eyebrow: "配置",
+      id: "recall-path",
+      title: "读路径：记忆怎样进入一次新的模型请求",
+      eyebrow: "召回",
       paragraphs: [
-        "SubagentRegistry 保存具名配置，例如 general-purpose 或 bash agent。配置不只是提示词，还包括模型、最大轮次、系统提示、可用工具和技能。Lead Agent 选择一个类型，相当于选择了一组预先审查的执行边界。",
-        "通用子 Agent 适合研究、分析和多工具任务；更窄的执行者可以只开放 bash 或特定技能。窄配置减少错误选择和上下文成本，也降低权限面。若所有任务都交给拥有全部工具的通用执行者，多 Agent 只会增加开销，不会增加结构。",
-        "注册表把创建逻辑与调用逻辑分开。task 工具不需要知道每种执行者如何配置，Executor 只接收解析后的 SubagentConfig。新增类型时修改配置和注册，不必在 Lead Agent Prompt 里硬编码分支。",
-        "片段的查找顺序是先内置类型，再尝试 custom_agents，然后应用每个 Agent 的显式覆盖。自定义 Agent 自己的默认值不会被全局 max_turns 或 timeout 粗暴替换。解析后的 SubagentConfig 下一步交给 Executor，用来构建模型、技能、工具和限制。",
+        "假设用户新开 Thread，只说‘按我的惯用格式再做一份销售复盘’。DeerFlow 在 Agent 入口由 DynamicContextMiddleware 获取有效 user_id 和 agent_name，调用 _get_memory_context，后者再通过当前 MemoryManager 取回适合注入的文本。",
+        "源码把 injection_enabled 当成独立开关。memory.enabled 解决后端是否工作，injection_enabled 解决召回内容是否进入模型；关闭注入可以继续保留存储，却让本轮不自动携带记忆。调试时两个开关必须分别看。",
+        "召回内容不会被提升成任意 System 权限。当前实现把框架拥有的日期与用户可影响的 Memory 分开：日期留在 SystemMessage，记忆作为隐藏的用户层内容进入消息列，避免一条被污染的记忆伪装成系统规则。这个角色边界是安全设计，不只是格式细节。",
+        "MemoryManager 的 get_context 是后端无关契约。DeerMem 可以从本地结构化事实和检索索引中格式化内容；OpenViking 可以用固定 injection query 查询远程记忆并限制 top_k、score 和最大字符数。Lead Agent 不需要知道后端内部存的是 JSON、Markdown 还是 OpenViking Session。",
+        "固定 query 意味着自动召回更像‘带回总体相关的用户与项目背景’，不是模型针对当前问题自由搜索所有记忆。若业务需要模型明确决定查什么，应该评估 tool mode 或 OpenViking MCP，而不是假设 middleware recall 已经等价于通用知识库检索。",
+        "读失败也有策略。OpenViking 的 read: fail_open 会记录警告并返回空记忆，让销售报告继续生成；read: raise 则把故障抛回 DeerFlow。前者提高可用性，却可能产生‘回答成功但忘了偏好’的静默降级；后者强调一致性，却会让记忆服务故障阻断任务。",
       ],
-      snippetId: "06-registry-resolution",
+      snippetId: "06-recall",
     },
     {
-      id: "narrowed-context",
-      title: "状态快照：父消息很多，子消息最初只有两层",
+      id: "write-path",
+      title: "写路径：Agent 结束后，谁决定哪些话值得留下",
+      eyebrow: "捕获",
+      paragraphs: [
+        "当本轮 Agent 真正结束，MemoryMiddleware 的 after_agent 或 aafter_agent 读取 thread_id、messages、user_id 与 trace_id，然后把原始消息交给 MemoryManager.add/aadd。它本身不在这里把每句话改写成事实，也不承诺同步落盘。",
+        "过滤属于后端。源码注释明确说后端负责筛选用户输入与最终 AI 回复、校验消息、识别纠正或强化，再排队或提交。这样 DeerMem 能运行自己的事实抽取与去重，OpenViking 能用官方 adapter 捕获消息并 commit，同一个 Middleware 不必假装所有记忆系统结构相同。",
+        "在销售任务里，值得保留的可能是‘用户负责华东区渠道’或‘后续复盘必须分开事实与推测’。一次性的‘把文件写到 sales-review.md’通常不该成为用户画像；工具返回的几十万字符网页也不该原样变成长久身份。后端的过滤和提取决定记忆质量。",
+        "同步路径调用 add，异步图调用 aadd。网络型后端必须在异步边界避免阻塞事件循环；OpenViking 当前把同步 SDK 工作放到线程中。否则一次慢远程写入会拖住 Gateway、SSE 心跳和其他用户请求。",
+        "MemoryMiddleware 发生在 Agent 结束后，所以最终回答已生成不代表写入成功。若配置 write: log_and_drop，OpenViking 写失败只记日志，不会把已经完成的 sales-review.md 改成 Run 失败。用户得到报告，但下一条 Thread 可能召回不到本轮新事实。",
+        "因此产品层不能把‘回答成功’图标当作‘记忆成功’图标。需要强保证的系统应增加可观察的写入状态、重试与 durable outbox；官方 OpenViking 初始集成明确不承诺至少一次投递。没有这个前提，就只能称 best-effort 自动记忆。",
+      ],
+      snippetId: "06-capture",
+    },
+    {
+      id: "pre-compaction-path",
+      title: "状态快照：摘要要删旧消息前，为什么还要 add_nowait",
       eyebrow: "状态快照",
       paragraphs: [
-        "委派前，父 ThreadState.messages 里已有用户目标、sales-notes.pdf 内容、搜索结果和多轮工具调用。子 Agent 的初始 messages 不复制这些历史：第一层是配置 system prompt 与启用 Skill 合并成的 SystemMessage，第二层是“调查市场因素”的 HumanMessage。需要的访谈事实必须写入 prompt 或放入共享文件。",
-        "Executor 构建初始 state 时，先加载配置允许的技能，将技能正文与系统提示合并为单个 SystemMessage，再追加 task 的 HumanMessage。部分模型要求系统消息只出现在开头，这个合并步骤同时保持兼容性和指令顺序。",
-        "父线程消息不会整段复制。子 Agent 只收到任务描述和被选择的技能，从而避免几十轮历史占满窗口，也减少无关用户信息扩散。确实需要的事实应由 Lead Agent 写进 prompt，或放在双方可访问的工作文件中。",
-        "SandboxState、ThreadData 与 thread_id 可以从父运行传入。共享这些边界，让子 Agent 能在同一线程空间读取 sales-notes.pdf 或写调查笔记；但共享的是稳定 id、目录范围和状态数据，不是父 Agent 的消息列、模型对象或内部思考。",
-        "技能还可以声明 allowed tools，Executor 在构建初始 state 时据此过滤工具。子 Agent 不会拿到 task 工具，因此不能在内部继续递归委派；这不是靠提示词劝它别做，而是能力列表里根本没有入口。上下文收窄和权限收窄在同一装配阶段完成。",
+        "长 Thread 即将摘要时，较旧 messages 会被压成更短表示。假设最早的 sales-notes.pdf 讨论中包含用户纠正：‘把续费下降与新客下降分开，别合并成销售下滑。’如果记忆队列还没处理这段原文，普通摘要可能只留下‘分析销售下滑’，纠正细节就丢了。",
+        "DeerFlow 在 summarization hook 中把 messages_to_summarize 交给 manager.add_nowait。这里的 nowait 不是‘不要等待’的英文直觉，而是后端契约中的紧急捕获入口：旧消息马上要退出活跃状态，应当跳过普通去抖等待或按后端最快可接受方式提交。",
+        "hook 只做 enabled、thread_id 和 user_id 边界，过滤与事实判断仍由后端负责。这保持三条写路径行为一致：正常完成、异步完成与压缩前捕获都不会在 Middleware 层各写一套记忆抽取规则。",
+        "OpenViking 对 add_nowait 使用同一 capture/commit 路径，因为它对接受的 capture 都提交；DeerMem 则可以把它当成更急的队列任务。统一接口不保证内部过程相同，只保证调用方能表达‘这批消息即将被压缩’这个意图。",
+        "压缩前捕获也不等于写入绝不丢失。进程突然崩溃、远程服务不可达或 log_and_drop 策略仍可能造成损失。它减少正常摘要流程中的竞争窗口，不是事务日志。若错误记忆不可接受，还要设计确认、撤销、版本与审计。",
       ],
-      snippetId: "06-initial-state",
+      snippetId: "06-pre-compaction",
     },
     {
-      id: "independent-loop",
-      title: "失败现场：点击取消，不代表长工具立刻消失",
+      id: "openviking-versus-deermem",
+      title: "OpenViking 已经支持，但不是‘换个名字就完全等价’",
+      eyebrow: "后端选择",
+      paragraphs: [
+        "DeerMem 仍是 DeerFlow 默认长期记忆后端。它面向 DeerFlow 自己的结构化事实、用户级摘要、Agent 级事实、检索和管理操作。OpenViking 是可选远程后端，通过维护中的 langchain-openviking adapter 连接独立服务，不需要在 DeerFlow 内复制一套 OpenViking HTTP 协议。",
+        "自动 OpenViking 后端当前只接受 memory.mode: middleware。代码在 from_config 中明确拒绝 tool mode，并提示显式模型工具应走 OpenViking MCP。这不是文档漏写，而是运行时会失败的边界。即使 manager 标记 supports_search，也不代表这条自动集成允许切成 DeerFlow 的通用 memory tools 模式。",
+        "一个 DeerFlow Thread 会稳定映射到一个 OpenViking Session。每次 commit 在同一 Session 内创建归档，而不是每轮新建 Session。用户身份由普通 USER API key 决定，peer 再分隔默认或具名 Agent 的记忆范围；owner_user_id 用来把这把 key 绑定到一个 DeerFlow 用户。",
+        "当前集成面向一把 USER key 对应一个 DeerFlow 用户。正常记忆流量不应使用 root key，也不支持把任意 account/user header 当作受信身份传入。多用户凭据供应不在第一版自动适配器范围内。把 root key 塞进 OPENVIKING_API_KEY 不是‘权限更够’，而是越过了设计安全边界。",
+        "OpenViking 自动后端不实现 DeerMem 的 fact CRUD、import/export 或 Settings 中的记忆文档视图。切换后端后，如果原来依赖页面手工修改事实，这些工作流不会魔法般继续。后端抽象保证核心 add/get_context 契约，不保证所有可选管理能力齐平。",
+        "选择可以很朴素：想用 DeerFlow 自带、可管理的结构化事实，先用默认 DeerMem；已有 OpenViking 服务、需要其 Session 捕获和远程检索，可用自动后端；需要模型显式浏览或操作 OpenViking 的资源与记忆，用 OpenViking MCP。后两者可以是不同工具面，不能互相代称。",
+      ],
+      snippetId: "06-openviking-boundary",
+    },
+    {
+      id: "openviking-config-and-failure",
+      title: "失败现场：报告成功了，OpenViking 却没有记住",
       eyebrow: "失败现场",
       paragraphs: [
-        "Executor 使用 create_agent 构造独立图，再通过 astream 逐步执行。run_config 设置 recursion_limit、callbacks 和调用标签；context 带入 thread_id 与 AppConfig。它不是在主 Agent 当前模型调用里递归生成文字，而是一段真正可观察的子运行。",
-        "流式 values 让 Executor 收集每轮状态中的 AIMessage，并保留最终回答。捕获消息时按 id 去重，避免同一状态快照重复追加。最终结果只取最后一条 AIMessage 的可读内容，主 Agent 不需要吞下子循环的全部轨迹。",
-        "取消是协作式的。片段明确写出 Executor 只在 astream 迭代边界检查 cancel_event；如果搜索工具内部等待远端服务两分钟，这一轮没有产出 chunk，点击取消不会瞬间强杀它。工具返回、抛错或产生下一个边界后，Executor 才观察到取消并设置 CANCELLED。",
-        "最大轮次和超时为每个子 Agent 单独配置。子任务耗尽预算不应让主 Run 无声消失；Executor 返回明确状态与错误，Lead Agent 决定重试、换方法、缩小任务或向用户解释。局部失败需要回到上层决策。",
-        "运行期间还会向父侧发送 task_started、task_running、task_completed 等生命周期事件，使页面能把局部进度归到对应 task_id。事件是观察面，不是另一份父消息历史；真正回到父模型继续推理的仍是 task 工具最终字符串。",
-        "可以把事件和结果并排：task_started 说明 Executor 已建立，task_running 可以携带阶段性状态，task_completed 说明子循环已经结算；父模型真正收到的 ToolMessage 则是最终文本或错误描述。页面可以用事件画进度，Lead Agent 用 ToolMessage 做下一步判断，两类消费者不必争用同一份完整 transcript。",
-        "若三个调查并行，父 Agent 还要为每个 task_id 保存对应问题，等结果回流后再合并。市场结果不能自动覆盖渠道结果，子 Agent 写入同一文件也可能互相踩踏。更安全的约定是每个子任务写独立中间文件，父 Agent 最后统一生成 sales-review.md，并负责调用 present_files。",
+        "最小配置需要打开 memory 与 injection，选择 manager_class: openviking，并保持 mode: middleware。backend_config 提供服务地址、owner_user_id、USER key 所在环境变量、启动策略、失败策略与召回预算。配置能启动，只说明边界通过校验，不说明远程服务健康或写入有强保证。",
+        "假设用户拿到了 sales-review.md，随后 OpenViking 在 after_agent capture 时短暂断网。write: log_and_drop 会保留已生成回答并记录错误；下一个 Thread 再问‘沿用刚才的口径’，召回中没有新纠正。表面像模型忘记，真实原因是回答结算与记忆写入采用不同成功标准。",
+        "若 read: fail_open，召回服务断网也会得到空 context 并继续。诊断时应查看 Memory manager 日志、当前后端、user_id/agent_name/thread_id 映射和注入后的隐藏 memory message。只检查 OpenViking Studio 里有没有 Session 不够：可能写入成功但本轮 owner 或 peer 不同，也可能召回结果低于 score threshold。",
+        "配置中的 top_k、score_threshold、max_injection_chars 和 content_mode 共同限制模型可见表示。top_k 太小会漏掉相关事实，阈值太高会空召回，字符上限太大又会挤压当前任务。记忆不是越多越好，目标是以可解释预算召回当前真正需要的部分。",
+        "OpenViking MCP 是另外一条 MCP server 配置，给模型显式资源和记忆工具。启用自动 backend 不会自动注册这些工具；启用 MCP 也不会自动让 MemoryMiddleware 把每轮对话提交到 Session。看到 OpenViking 四个字时，一定先问是在讲自动 long-term memory，还是显式 MCP 工具。",
+        "如果业务要求每一条纠正都绝不丢，当前 log_and_drop 与无 durable outbox 的方案不够。应选择 write: raise 评估可用性代价，或在外部增加可靠队列与幂等确认。官方文档已经把这个限制写明，书也必须把它放在主线，而不是藏在部署附录。",
       ],
-      snippetId: "06-subagent-stream",
+      snippetId: "06-openviking-config",
+      note: "自动记忆后端负责被动召回与捕获；OpenViking MCP 负责模型显式调用。名字相同，集成面不同。",
     },
     {
-      id: "results-not-transcripts",
-      title: "如果没有上下文边界，多 Agent 只会复制混乱",
+      id: "counterfactual",
+      title: "如果没有长期 Memory，或者把一切都当 Memory",
       eyebrow: "如果没有它",
       paragraphs: [
-        "如果每个子 Agent 都复制父线程全部历史，三份调查会各自携带相同的长工具结果、用户隐私和无关思考，token 成本成倍增加，子任务反而不清楚。如果它们都能继续调用 task，委派树还能无限展开，父 Agent 很难追踪谁负责最终结论。",
-        "子 Agent 完成后，SubagentResult 包含 task_id、状态、最终文本、错误、捕获的 AI 消息与 token 记录。task 工具把适合主 Agent 继续判断的部分转换为 ToolMessage。主 Agent 获得结论和引用路径，而不是被迫重演全部子循环。",
-        "大型产物应写入共享 Sandbox。市场子 Agent 可以写一份调查笔记，再在最终文本中说明路径；Lead Agent 按需读取并整合到 sales-review.md。共享文件是稳定交接面，但最终对用户展示仍要由 present_files 登记 Artifact。",
-        "并行委派只有在任务互不依赖时才有价值。若 B 必须读取 A 的结论，先后执行更清楚；若多个子 Agent 同时修改同一文件，还需要额外锁或分区。多 Agent 不能自动消除共享状态冲突。",
-        "是否委派可以用三个问题判断：任务能否写成自洽输入，是否值得独立消耗多个轮次，结果能否压缩成清楚交付。任一答案为否，Lead Agent 自己调用一两个工具往往更快、更可靠。",
-        "还有一个常被忽略的失败：子 Agent 正确完成调查，但最终字符串只写“已完成”，没有结论和文件路径。Executor 虽然 success，父 Agent 仍拿不到可用证据。委派契约必须同时规定输出形状，例如结论、证据 URL、置信度与中间文件路径；技术终态和业务可用性是两次不同检查。",
+        "没有长期 Memory，DeerFlow 仍能完成一次 Run、保存 Thread 并恢复 checkpoint；代价是用户在新 Thread 里反复解释稳定偏好和背景。Memory 是跨线程便利与连续性，不是 Agent 循环成立的前提。",
+        "把一切都永久保存更糟。临时文件路径、错误假设、某次任务的 todo 和大段网页会污染未来上下文，增加 token、泄露不必要信息，并让旧任务目标干扰新问题。高质量记忆依赖筛选、作用域、可见性和可删除性。",
+        "只做写入、不做可观察召回，用户会以为系统记住了却无法确认本轮用了什么；只做召回、不做身份隔离，又可能把另一个用户或 Agent 的事实带进来。Memory 的价值建立在明确的 user、agent、thread 与失败策略上。",
+        "最短总结：历史保存过去，checkpoint 恢复当前，摘要压缩当前，Memory 服务未来。读写路径都成功，未来模型才可能真正‘想起来’。",
       ],
-      note: "子 Agent 的价值来自边界清楚的独立工作，不来自 Agent 数量本身。",
     },
     {
       id: "check-understanding",
       title: "检查你是否真的懂了",
       eyebrow: "检查理解",
       paragraphs: [
-        "判断是否委派时，不要先问“能不能并行”，先问输入和输出边界是否能写清。下一章会沿共享 Sandbox 继续追踪调查笔记和最终报告怎样真正走到用户面前。",
-        "一个实用自测是：只把 prompt 和允许读取的文件交给另一位工程师，他能否独立完成？如果仍需要不断追问父 Agent 的隐含想法，就不该委派；如果交付物和验收条件一眼可见，Sub-agent 才真正隔离了复杂度。",
+        "能回答下面三题，你就不会再把所有‘忘记’都归因于模型，也能对 DeerMem、OpenViking 自动后端和 OpenViking MCP 做基本取舍。",
       ],
       bullets: [
-        "子 Agent 为什么不直接复制父 Agent 关于 sales-notes.pdf 的全部消息？",
-        "父子共享 SandboxState 与 thread_id，究竟共享了什么，又没有共享什么？",
-        "长时间工具调用中点击取消，为什么可能要等到下一个 astream 边界才生效？",
+        "sales-review.md 已成功生成，为什么下一条 Thread 仍可能完全召回不到本轮新事实？",
+        "摘要前调用 add_nowait 解决了哪个时间窗口，又为什么仍不等于至少一次投递？",
+        "什么时候应该选 OpenViking 自动 Memory，什么时候应该配置 OpenViking MCP？",
       ],
     },
   ],

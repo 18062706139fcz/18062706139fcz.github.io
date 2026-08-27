@@ -25,7 +25,7 @@ function chapterCopy(slug: string) {
 }
 
 describe("standalone DeerFlow Book content", () => {
-  test("contains eight complete ordered chapters", () => {
+  test("contains ten complete ordered chapters", () => {
     expect(chapters.map((chapter) => chapter.slug)).toEqual([
       "01",
       "02",
@@ -35,6 +35,8 @@ describe("standalone DeerFlow Book content", () => {
       "06",
       "07",
       "08",
+      "09",
+      "10",
     ]);
     const hanCounts = Object.fromEntries(
       chapters.map((chapter) => [
@@ -91,7 +93,7 @@ describe("standalone DeerFlow Book content", () => {
       );
       for (const snippet of chapter.snippets) {
         expect(snippet.sourceUrl).toMatch(
-          /^https:\/\/github\.com\/bytedance\/deer-flow\/blob\/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4\//,
+          /^https:\/\/github\.com\/bytedance\/deer-flow\/blob\/a94b2d88973d9b16ca1e562061fbb7e38c957820\//,
         );
         expect(snippet.code).not.toMatch(/(^|\n)\s*\.\.\.\s*(\n|$)/);
         expect(chapter.sections.some((section) => section.snippetId === snippet.id)).toBe(true);
@@ -99,29 +101,57 @@ describe("standalone DeerFlow Book content", () => {
     }
   });
 
+  test("teaches middleware as the ordered control layer instead of a name list", () => {
+    const copy = chapterCopy("04");
+
+    expect(copy).toContain("Middleware");
+    expect(copy).toContain("after_model");
+    expect(copy).toContain("逆序");
+    expect(copy).toContain("ClarificationMiddleware");
+    expect(copy).toContain("sales-notes.pdf");
+    expect(copy).toContain("sales-review.md");
+  });
+
+  test("teaches memory paths and the exact OpenViking boundary", () => {
+    const copy = chapterCopy("06");
+
+    expect(copy).toContain("DeerMem");
+    expect(copy).toContain("OpenViking");
+    expect(copy).toContain("memory.mode: middleware");
+    expect(copy).toContain("OpenViking MCP");
+    expect(copy).toContain("add_nowait");
+    expect(copy).toContain("fail_open");
+    expect(copy).toContain("sales-notes.pdf");
+    expect(copy).toContain("sales-review.md");
+  });
+
   test("distinguishes implemented runtime behavior from compatibility stubs", () => {
     expect(chapterCopy("01")).not.toContain("拒绝、回滚、打断或排队");
     expect(chapterCopy("02")).not.toContain("enqueue 会把 Run 放进队列");
-    expect(chapterCopy("02")).not.toContain("checkpoint_id 已接入恢复逻辑");
     expect(chapterCopy("02")).not.toContain("after_seconds 已接入延迟队列");
     expect(chapterCopy("02")).not.toContain("on_completion 已接入结束回调");
     expect(chapterCopy("02")).toContain("enqueue");
-    expect(chapterCopy("02")).toContain("尚未实现");
+    expect(chapterCopy("02")).toContain("422");
+    expect(chapterCopy("02")).toContain("checkpoint_id");
+    expect(chapterCopy("02")).toContain("线性化");
+    expect(chapterCopy("02")).toContain("after_seconds");
+    expect(chapterCopy("02")).toContain("只能是 None");
     expect(chapterCopy("02")).toContain("stream_subgraphs");
     expect(chapterCopy("02")).toContain("interrupt_before");
-    expect(chapterCopy("02")).toContain("当前 start_run 没有把它们接到执行路径");
+    expect(chapterCopy("02")).toContain("checkpoint 会先被校验确实属于当前 thread");
     expect(chapterCopy("02")).not.toContain("metadata 留在 Run 管理侧");
     expect(chapterCopy("02")).toContain("RunnableConfig.metadata");
-    expect(chapterCopy("04")).not.toContain("每轮重新计算");
-    expect(chapterCopy("04")).toContain("首次会话");
-    expect(chapterCopy("08")).not.toContain("StreamBridge 可以是内存或 Redis");
-    expect(chapterCopy("08")).not.toContain("服务端会发出明确的 gap 事件");
-    expect(chapterCopy("08")).not.toContain("其他 worker 会接管 task");
-    expect(chapterCopy("08")).not.toContain("比较事件 seq 与前端 Last-Event-ID");
-    expect(chapterCopy("08")).toContain("两套独立游标");
-    expect(chapterCopy("08")).toContain("Redis");
-    expect(chapterCopy("08")).toContain("NotImplementedError");
-    expect(chapterCopy("08")).toContain("SQLite Gateway 启动");
-    expect(chapterCopy("08")).toContain("reconcile_orphaned_inflight_runs");
+    expect(chapterCopy("05")).not.toContain("每轮重新计算");
+    expect(chapterCopy("05")).toContain("首次会话");
+    expect(chapterCopy("10")).not.toContain("StreamBridge 可以是内存或 Redis");
+    expect(chapterCopy("10")).not.toContain("Redis stream bridge planned for Phase 2");
+    expect(chapterCopy("10")).not.toContain("peer 会从 checkpoint 自动续跑");
+    expect(chapterCopy("10")).not.toContain("比较事件 seq 与前端 Last-Event-ID");
+    expect(chapterCopy("10")).toContain("两套独立游标");
+    expect(chapterCopy("10")).toContain("RedisStreamBridge");
+    expect(chapterCopy("10")).toContain("StreamGap");
+    expect(chapterCopy("10")).toContain("owner_worker_id");
+    expect(chapterCopy("10")).toContain("claim_for_takeover");
+    expect(chapterCopy("10")).toContain("reconcile_orphaned_inflight_runs");
   });
 });

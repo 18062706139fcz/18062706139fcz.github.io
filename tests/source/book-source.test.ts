@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import { chapters } from "@/content/book/chapters";
 
-const commit = "8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4";
+const commit = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
 const sourceRoot = process.env.DEERFLOW_SOURCE_ROOT;
 const describeWithSource = sourceRoot ? describe : describe.skip;
 

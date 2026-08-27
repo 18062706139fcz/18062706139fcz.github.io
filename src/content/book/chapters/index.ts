@@ -6,6 +6,8 @@ import chapter05 from "./05";
 import chapter06 from "./06";
 import chapter07 from "./07";
 import chapter08 from "./08";
+import chapter09 from "./09";
+import chapter10 from "./10";
 
 import type { BookChapter } from "../types";
 
@@ -18,6 +20,8 @@ export const chapters: readonly BookChapter[] = [
   chapter06,
   chapter07,
   chapter08,
+  chapter09,
+  chapter10,
 ];
 
 export function getChapter(slug: string): BookChapter | undefined {

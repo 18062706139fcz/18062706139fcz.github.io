@@ -1,6 +1,6 @@
 # DeerFlow Book
 
-一本独立于 DeerFlow 主仓库的交互式源码读物。它从一次任务的全程出发，用 8 章梳理 Lead Agent、上下文工程、工具与 Skills、子 Agent、Sandbox 和长时运行等核心机制。
+一本独立于 DeerFlow 主仓库的交互式源码读物。它从一次任务的全程出发，用 10 章梳理 Lead Agent、Middleware、Context、Memory、工具与 Skills、子 Agent、Sandbox 和长时运行等核心机制。
 
 ## 本地运行
 
@@ -24,7 +24,8 @@ pnpm build
 
 ## 内容与设计
 
-- 8 个中文完整章节，并提供对应英文概要
+- 10 个中文完整章节，并提供对应英文概要
+- Middleware 与 Memory/OpenViking 各自拥有独立重点章节
 - 桌面端目录、正文、固定源码卡片三栏阅读
 - 移动端抽屉目录和内联代码卡片
 - 深色/浅色主题、阅读进度、章节定位、源码复制与固定
@@ -34,4 +35,6 @@ pnpm build
 
 ## 项目边界
 
-本项目是独立站点，不修改、嵌入或依赖 DeerFlow 前端工程。书中源码卡片固定到 DeerFlow 修订版 `8fca56c`，避免 `main` 演进后出现链接内容与摘录不一致；升级修订版时应同步校对章节与卡片。
+本项目是独立站点，不修改、嵌入或依赖 DeerFlow 前端工程。书中源码卡片固定到 DeerFlow 修订版 `a94b2d8`，避免 `main` 演进后出现链接内容与摘录不一致；升级修订版时应同步校对章节与卡片。
+
+Memory 章节区分三种能力：DeerMem 是默认长期记忆后端；OpenViking 可以作为 `memory.mode: middleware` 的可选自动记忆后端；OpenViking MCP 则是模型显式调用资源与记忆工具的另一条集成面，启用其中一个不会自动启用另一个。

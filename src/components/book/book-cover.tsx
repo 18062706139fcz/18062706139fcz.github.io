@@ -54,8 +54,8 @@ export function BookCover() {
           <p className="book-kicker">AN ANATOMY OF A SUPER AGENT HARNESS</p>
           <h1>读懂 DeerFlow</h1>
           <p className="book-cover-dek">
-            从一次任务的全程出发，沿真实源码读懂 Lead Agent、上下文、工具、子 Agent、Sandbox
-            与长时运行。
+            从一次任务的全程出发，沿真实源码读懂 Lead Agent、Middleware、Context、Memory、工具、子
+            Agent、Sandbox 与长时运行。
           </p>
           <div className="book-cover-cta">
             <Link className="book-primary-link" href="/chapter/01">
@@ -77,7 +77,7 @@ export function BookCover() {
       <section className="book-chapter-index" aria-labelledby="chapter-index-title">
         <div className="book-index-heading">
           <p>CONTENTS</p>
-          <h2 id="chapter-index-title">八章，一条完整控制流</h2>
+          <h2 id="chapter-index-title">十章，一条完整控制流</h2>
         </div>
         <ol className="book-chapter-list">
           {chapters.map((chapter) => (

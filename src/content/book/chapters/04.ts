@@ -1,191 +1,219 @@
 import type { BookChapter } from "../types";
 
+const commit = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
+const source = `https://github.com/bytedance/deer-flow/blob/${commit}/backend/packages/harness/deerflow`;
+
 const chapter: BookChapter = {
   slug: "04",
-  title: "模型每一轮究竟看见了什么",
-  subtitle: "Thread 历史不等于发给模型的上下文",
-  dek: "Lead Agent 已读完 sales-notes.pdf，正准备调研并写入 /mnt/user-data/outputs/sales-review.md。此刻模型看到的不是数据库聊天记录原样回放，而是静态提示、消息、日期与记忆提醒、上传文件信息、工具 schema 和摘要共同构造的一次运行输入。",
-  englishTitle: "Context Engineering",
+  title: "Middleware 怎样控制 Agent 的每一步",
+  subtitle: "它不是装饰层，而是模型与工具之间的运行规则",
+  dek: "Lead Agent 已决定读取 sales-notes.pdf 并生成 sales-review.md，但这两个动作不会直接从模型飞到操作系统。Middleware 会准备线程现场、塑造模型输入、检查工具调用、记录结果并决定怎样收尾。理解这条控制链，才能解释‘模型明明说要做，为什么系统没有做’。",
+  englishTitle: "Middleware as the Control Plane",
   englishSummary:
-    "DeerFlow treats context as a constructed runtime input rather than a raw transcript. DynamicContextMiddleware injects memory and the date at the agent boundary, while separate mechanisms bind tools and skills, budget tool output, summarize history, and queue durable memory updates.",
+    "DeerFlow middleware is an ordered control plane around the agent loop. Runtime builders assemble model wrappers, thread hooks, tool guards, budgets, memory capture, terminal handling, and optional extensions. Registration order is behavior: wrappers nest, while after-model hooks execute in reverse order.",
   diagram: {
-    title: "同一轮模型请求的六个来源",
-    caption: "信息从不同路径进入、拥有不同寿命；调试时必须追到最终 provider 请求。",
+    title: "一条 Run 穿过四类控制关卡",
+    caption:
+      "同一条用户消息先获得运行现场，再被整理成模型输入；工具调用经过检查和包装，最终回答还要完成结算。",
     kind: "flow",
     steps: [
-      { label: "稳定层", detail: "system prompt 与启用的工具 schema" },
-      { label: "线程层", detail: "Human、AI、Tool 消息与上传文件提示" },
-      { label: "动态层", detail: "首次注入日期与相关长期记忆" },
-      { label: "预算层", detail: "摘要历史并外置过大的工具结果" },
+      { label: "准备现场", detail: "线程目录、上传文件与 Sandbox 可用" },
+      { label: "塑造输入", detail: "日期、记忆、技能、摘要进入本轮请求" },
+      { label: "约束动作", detail: "授权、审计、预算与错误处理包住工具" },
+      { label: "可靠收尾", detail: "终态、安全、澄清与记忆写入完成" },
     ],
   },
-  map: ["静态提示", "运行消息", "动态提醒", "压缩后的请求"],
-  englishMap: ["Thread messages", "Dynamic context", "Summarization", "Long-term memory"],
+  map: ["准备运行现场", "构造模型请求", "包住工具执行", "结算最终状态"],
+  englishMap: ["Thread hooks", "Model wrappers", "Tool wrappers", "Terminal tail"],
   snippets: [
     {
-      id: "04-dynamic-context",
+      id: "04-runtime-layers",
       language: "python",
-      label: "dynamic_context_middleware.py",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/dynamic_context_middleware.py",
-      code: `@override
-def before_agent(self, state, runtime: Runtime) -> dict | None:
-    return self._inject(state)
+      label: "middlewares/tool_error_handling_middleware.py · runtime layers",
+      sourceUrl: `${source}/agents/middlewares/tool_error_handling_middleware.py`,
+      code: `outer_wrappers: list[AgentMiddleware] = [
+    InputSanitizationMiddleware(),
+    ToolOutputBudgetMiddleware.from_app_config(app_config),
+    ToolResultSanitizationMiddleware(),
+]
 
-@override
-async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
-    return self._inject(state)`,
-    },
-    {
-      id: "04-summary-factory",
-      language: "python",
-      label: "lead_agent/agent.py · summarization",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
-      code: `return DeerFlowSummarizationMiddleware(
-    **kwargs,
-    skills_container_path=skills_container_path,
-    skill_file_read_tool_names=config.skill_file_read_tool_names,
-    before_summarization=hooks,
-    preserve_recent_skill_count=config.preserve_recent_skill_count,
-    preserve_recent_skill_tokens=config.preserve_recent_skill_tokens,
-    preserve_recent_skill_tokens_per_skill=config.preserve_recent_skill_tokens_per_skill,
-)`,
-    },
-    {
-      id: "04-skill-preservation",
-      language: "python",
-      label: "summarization_middleware.py · preserve skills",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py",
-      code: `for bundle in reversed(bundles):
-    if kept >= self._preserve_recent_skill_count:
-        break
-    if bundle.skill_key in seen_skill_keys:
-        continue
-    if bundle.skill_tool_tokens > self._preserve_recent_skill_tokens_per_skill:
-        continue
-    if total_tokens + bundle.skill_tool_tokens > self._preserve_recent_skill_tokens:
-        continue
+# Layer 2 — before_agent hooks that read/annotate thread-scoped data.
+thread_hooks: list[AgentMiddleware] = [
+    ThreadDataMiddleware(lazy_init=lazy_init),
+]
+if include_uploads:
+    from deerflow.agents.middlewares.uploads_middleware import UploadsMiddleware
 
-    selected.append(bundle)
-    total_tokens += bundle.skill_tool_tokens
-    kept += 1
-    seen_skill_keys.add(bundle.skill_key)`,
+    thread_hooks.append(UploadsMiddleware())
+thread_hooks.append(SandboxMiddleware(lazy_init=lazy_init))`,
     },
     {
-      id: "04-tool-output-budget",
+      id: "04-context-assembly",
       language: "python",
-      label: "tool_output_budget_middleware.py · awrap_tool_call",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/tool_output_budget_middleware.py",
-      code: `result = await handler(request)
-if not self._config.enabled:
-    return result
-if not _needs_budget(result, self._config):
-    return result
-outputs_path = _resolve_outputs_path(request)
-return await asyncio.to_thread(_patch_result, result, self._config, outputs_path)`,
-    },
-    {
-      id: "04-memory-queue",
-      language: "python",
-      label: "memory_middleware.py · durable memory queue",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/memory_middleware.py",
-      code: `user_id = get_effective_user_id()
-queue = get_memory_queue()
-queue.add(
-    thread_id=thread_id,
-    messages=filtered_messages,
-    agent_name=self._agent_name,
-    user_id=user_id,
-    correction_detected=correction_detected,
-    reinforcement_detected=reinforcement_detected,
-)
+      label: "lead_agent/agent.py · context middleware assembly",
+      sourceUrl: `${source}/agents/lead_agent/agent.py`,
+      code: `middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)
 
-return None`,
+# Always inject current date (and optionally memory) as <system-reminder> into the
+# first HumanMessage to keep the system prompt fully static for prefix-cache reuse.
+from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+
+middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))`,
+    },
+    {
+      id: "04-tool-order",
+      language: "python",
+      label: "middlewares/tool_error_handling_middleware.py · tool wrapper order",
+      sourceUrl: `${source}/agents/middlewares/tool_error_handling_middleware.py`,
+      code: `if app_config.read_before_write.enabled:
+    from deerflow.agents.middlewares.read_before_write_middleware import ReadBeforeWriteMiddleware
+
+    tail.append(ReadBeforeWriteMiddleware())
+
+# ToolProgressMiddleware must be outer (lower index) so its wrap_tool_call handler
+# chain includes ToolErrorHandlingMiddleware (inner), which stamps deerflow_tool_meta
+# on every result before ToolProgressMiddleware reads it in _update_state_from_result.
+# Framework rule: first in list = outermost (types.py: "compose with first in list as outermost layer").
+tool_progress_config = app_config.tool_progress
+if tool_progress_config.enabled:
+    from deerflow.agents.middlewares.tool_progress_middleware import ToolProgressMiddleware
+
+    tail.append(ToolProgressMiddleware.from_config(tool_progress_config))
+
+tail.append(ToolErrorHandlingMiddleware(app_config=app_config))`,
+    },
+    {
+      id: "04-memory-condition",
+      language: "python",
+      label: "lead_agent/agent.py · MemoryMiddleware condition",
+      sourceUrl: `${source}/agents/lead_agent/agent.py`,
+      code: `if should_use_memory_tools(resolved_app_config.memory):
+    from deerflow.agents.memory.manager import backend_requires_passive_writes_in_tool_mode
+
+    if backend_requires_passive_writes_in_tool_mode(resolved_app_config.memory.manager_class):
+        middlewares.append(MemoryMiddleware(agent_name=agent_name, memory_config=resolved_app_config.memory))
+else:
+    if resolved_app_config.memory.mode == "tool" and not resolved_app_config.memory.enabled:
+        logger.warning("memory.mode is 'tool' but memory.enabled is false; memory tools will not be registered.")
+    middlewares.append(MemoryMiddleware(agent_name=agent_name, memory_config=resolved_app_config.memory))`,
+    },
+    {
+      id: "04-terminal-tail",
+      language: "python",
+      label: "lead_agent/agent.py · terminal middleware tail",
+      sourceUrl: `${source}/agents/lead_agent/agent.py`,
+      code: `middlewares.append(TerminalResponseMiddleware())
+
+# A provider may also cap the final assistant response at the model output
+# limit. Preserve the assistant content unchanged, but stamp a run-level
+# stop_reason so Gateway consumers can tell a length-capped completion from
+# a clean one.
+middlewares.append(ModelLengthFinishReasonMiddleware())
+
+# SafetyFinishReasonMiddleware — suppress tool execution when the provider
+# safety-terminated the response. Registered after the terminal-response
+# and custom/configured middlewares so LangChain's reverse-order after_model
+# dispatch runs Safety first; cleared tool_calls then flow through the
+# remaining accounting/terminal guards without firing extra alarms.
+safety_config = resolved_app_config.safety_finish_reason
+if safety_config.enabled:
+    middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))
+
+# ClarificationMiddleware should always be last
+middlewares.append(ClarificationMiddleware())`,
     },
   ],
   sections: [
     {
-      id: "context-is-built",
-      title: "现场：先列清模型输入的来源，再谈 Prompt",
-      eyebrow: "心智模型",
+      id: "control-plane-not-plugin-list",
+      title: "现场：模型说‘读文件’，动作为什么还没发生",
+      eyebrow: "先看现场",
       paragraphs: [
-        "聊天历史只回答发生过什么。当前这一轮真正送给模型的内容至少来自六处：稳定的 system prompt，ThreadState.messages，DynamicContextMiddleware 的日期与记忆提醒，UploadsMiddleware 生成的 sales-notes.pdf 上下文，绑定给模型的工具 schema，以及摘要中间件产生的压缩表示。",
-        "先给答案：Context Engineering 不是把所有有用信息拼成一个超长 Prompt，而是决定每类信息何时进入、保存多久、超预算时如何降级。调试错误回答时，数据库里的 Thread 只能提供原材料，最终 provider 请求才是模型真正见到的状态快照。",
-        "固定版本的 DynamicContextMiddleware 运行在 before_agent：首次会话会在第一条 HumanMessage 前插入隐藏的 system-reminder，同一天再次进入时不改消息，跨过午夜后只更新日期提醒。它不是每个模型节点都重新抓取全部上下文的总管。",
-        "上传文件、技能内容、工具 schema 与 Agent 身份并不是 DynamicContextMiddleware 一次性注入的。它们分别来自 uploads 处理、系统提示构建、工具绑定和 runtime config，来源与寿命都不同。把这些路径分开，才能判断某段信息何时进入模型，也不会把“首次会话注入”误写成“每次模型调用都重算”。",
-        "Context Engineering 的重点不是塞入更多文字，而是让每一类信息有来源、有寿命、有优先级。系统约束应稳定；用户目标跟随线程；工具结果只在需要时保留；文件内容优先用路径和摘要引用；可重建的信息不要重复占用 token。",
-        "代码片段的输入是 state 与 runtime，输出是一个可选状态补丁。下一位消费者是后续中间件或模型节点。Uploads、工具绑定和 runtime config 走独立路径，不属于 DynamicContextMiddleware；把来源混写，会让排查“模型为什么没看到文件”走错目录。",
-        "因此所谓“模型忘了”，至少有四种不同原因：信息从未注入、注入后被摘要、工具结果因预算只留了路径，或长期记忆尚未异步写成。只有最后一种和记忆队列有关；先检查最终消息快照，才能避免把所有问题都归咎于模型能力。",
+        "用户要求分析 sales-notes.pdf 并交付 sales-review.md。模型第一次返回一个 read_file 工具调用。此时只是出现了一个结构化意图：工具名、参数和 tool_call_id。它还没有证明路径属于当前线程，也没有证明用户被允许读取，更没有执行任何 I/O。Middleware 就站在这个意图与真实世界之间。",
+        "先给结论：Middleware 是 Agent 的控制层。模型负责提出下一步，工具负责执行某种能力，中间件负责在固定时机读状态、补信息、改请求、拒绝动作、包装结果或记录旁路事实。它不等于 Prompt 插件，也不是只在请求前跑一次的过滤器。",
+        "可以把一次 Run 想成穿过多个检查站，但不要误解成每个站都按列表从上到下只执行一次。before_agent 在整段 Agent 运行前工作，before_model 在每次模型调用前工作，wrap_model_call 像套娃一样包住 provider 调用，wrap_tool_call 包住每次工具调用，after_model 和 after_agent 又在对应动作之后收尾。一个中间件可以只实现其中一种时机。",
+        "因此列表顺序本身就是程序。对 wrapper 来说，排在前面的通常是外层：它先看到请求，最后看到返回。对 after_model 来说，框架按注册顺序的逆序派发。若只看文件名、不看 hook 类型，就很容易以为 A 在 B 前注册，所以所有阶段都先执行 A；这个推断是错的。",
+        "当前 DeerFlow 也不存在一个永远固定长度的‘九中间件清单’。基础 builder 先组装输入清洗、工具结果预算、线程目录、上传和 Sandbox 等公共层；Lead builder 再根据模型能力、plan mode、Memory mode、MCP 延迟发现、循环限制、token budget 和扩展配置追加组件。配置一变，活的链也会变。",
+        "调试时先问两个问题：异常发生在模型之前、工具周围还是最终回答之后？相关组件这次是否真的被条件启用？这比从几十个类名里猜一个更有效。",
       ],
-      snippetId: "04-dynamic-context",
+      snippetId: "04-runtime-layers",
     },
     {
-      id: "summarization-is-state-transition",
-      title: "状态快照：摘要前后，历史仍在，模型表示变短",
+      id: "five-groups-one-run",
+      title: "五组职责：别背三十个名字，先找它们管哪一段",
+      eyebrow: "心智地图",
+      paragraphs: [
+        "第一组准备运行现场。ThreadDataMiddleware 根据 user_id 与 thread_id 建立隔离目录；UploadsMiddleware 把本轮新上传的 sales-notes.pdf 变成可追踪上下文；SandboxMiddleware 获取可执行环境。若这一组失败，后面模型再聪明也只能对不存在的路径发号施令。",
+        "第二组塑造模型输入。DynamicContextMiddleware 加入当前日期和长期记忆，SkillActivation 与 SkillToolPolicy 决定本轮真正启用的技能和工具边界，DurableContext 保存委派与技能引用，Summarization 在窗口太长时压缩历史，SystemMessageCoalescing 则把多个系统消息整理成 provider 接受的形状。它们共同回答‘模型这一轮到底看见什么’。",
+        "第三组包住工具执行。授权与 Guardrail 可以在执行前拒绝；SandboxAudit 记录风险动作；ReadBeforeWrite 要求模型先看过目标文件的当前版本；ToolProgress 把阶段写进状态；ToolErrorHandling 把可恢复异常变成 ToolMessage；ToolReceipt 为执行留下收据。它们共同回答‘模型想做的事是否真的允许、怎样留下证据’。",
+        "第四组限制循环和成本。SubagentLimit 限制并行和总委派量，LoopDetection 识别无进展重复，TokenBudget 控制一次 Run 最多花多少 token，TokenUsage 记录实际消费。模型仍做判断，但 Harness 保留停止失控行为的权力。",
+        "第五组可靠收尾。TerminalResponse 处理工具后空回答，ModelLength 记录输出被截断，SafetyFinishReason 清除安全终止时不应执行的 tool call，ClarificationMiddleware 把 ask_clarification 变成人类输入中断；MemoryMiddleware 则在 Agent 结束后把值得处理的对话交给记忆后端。",
+        "源码片段显示基础链和 Lead 专属链是两段装配。DynamicContext 被追加在公共 runtime middlewares 之后，并不意味着它承担上传、Sandbox 或全部工具绑定。每个组件只拥有自己的边界，组合后的顺序才形成完整行为。",
+      ],
+      snippetId: "04-context-assembly",
+    },
+    {
+      id: "tool-call-state-snapshot",
+      title: "状态快照：同一次 write_file 穿过外层门卫与内层执行者",
       eyebrow: "状态快照",
       paragraphs: [
-        "在 sales-review.md 写作中，模型可能已经读过访谈、做过多次搜索并检查过数据。摘要前的模型快照包含较长的 HumanMessage、AIMessage 与 ToolMessage 序列；触发后，较早部分换成一条摘要表示，近期消息与必须保真的内容继续原样留在窗口。",
-        "长线程迟早碰到 token 上限。DeerFlow 的 SummarizationMiddleware 根据配置的 trigger 判断何时压缩，再用独立模型把较早消息变成摘要，同时按 keep 规则保留最近内容。原始事实由相应持久层保存，模型窗口里使用的是更短表示；摘要不是把数据库历史物理删除。",
-        "触发条件与保留条件必须分开。trigger 回答什么时候需要压缩，keep 回答压缩后哪些原文必须留下。只设阈值不设保留策略，最新工具结果可能刚产生就被改写；只保留最近若干条，也可能在一轮包含巨大工具输出时仍超预算。",
-        "摘要前还可以运行 hook。若长期记忆开启，memory_flush_hook 会先把值得保存的事实排入记忆更新，避免它们随着旧消息压缩而只剩模糊概括。这个顺序把当前任务的短期上下文和跨线程使用的长期事实分开处理。",
-        "摘要模型被标记为 middleware:summarize，并且不在模型层重复绑定 tracing callback。这样成本统计能把它与 Lead Agent 调用区分开，同时整个摘要过程仍属于同一个图级 trace。可观测性也属于上下文工程，因为没有调用归属就无法优化预算。",
+        "假设模型准备把初稿写到 /mnt/user-data/outputs/sales-review.md。进入工具链时，请求至少包含工具名、路径、内容、tool_call_id 和 runtime。ReadBeforeWrite 先检查模型是否读过这个文件的当前版本；新文件通常允许创建，但覆盖已存在文件时，旧版本未读就可能被挡住。",
+        "若门卫放行，ToolProgress 可以把‘正在写报告’加入运行状态，真正的 write_file 才接触 Sandbox。成功后，内层结果被 ToolErrorHandling 标准化并附上工具元数据，外层 ToolProgress 再读取这个已经整理好的结果，更新完成或失败状态。ToolReceipt 最外层因此还能看到门卫短路和正常执行两类结果。",
+        "这解释了为什么顺序不是审美。若 ToolProgress 放在 ToolErrorHandling 内侧，它可能先看到没有标准元数据的原始异常；若 receipt 放在某个会短路的门卫内侧，被拒绝的动作就没有收据；若预算在清洗之前截断远程网页，恶意标签可能在截断边界留下不完整逃逸文本。",
+        "代码注释直接声明了 wrapper 规则：列表中更靠前的是外层。这里 ReadBeforeWrite 比 ToolProgress 外，ToolProgress 又比 ToolErrorHandling 外。读者不必记住所有顺序，只需要养成从‘谁必须看到谁处理后的结果’倒推嵌套关系。",
+        "一次工具调用完成后，messages 通常多出 ToolMessage；但旁边还可能更新 tool progress、receipt、artifact 或审计记录。模型下一轮主要消费 ToolMessage，页面和运维系统消费旁路状态。只盯聊天气泡，会漏掉系统真正用来判断可靠性的证据。",
       ],
-      snippetId: "04-summary-factory",
+      snippetId: "04-tool-order",
     },
     {
-      id: "skills-survive-compression",
-      title: "技能指令不能被普通摘要悄悄改写",
-      eyebrow: "保真",
+      id: "conditional-and-extensible",
+      title: "同一套 DeerFlow，为什么两次 Run 的中间件不一样",
+      eyebrow: "条件装配",
       paragraphs: [
-        "技能通常以系统消息或读取后的 SKILL.md 内容进入上下文。它们包含执行规则、资源路径和安全边界，不是普通对话事实。如果摘要模型把必须先检查文件压成建议检查文件，行为契约就改变了。",
-        "DeerFlow 的摘要中间件识别技能文件读取，并配置 preserve_recent_skill_count、总 token 与单技能 token 上限。最近使用的技能内容可以原样跨过摘要边界，较旧技能则按预算淘汰。这个策略在保真与窗口大小之间做显式取舍。",
-        "技能保留仍有上限，因为完整复制所有 SKILL.md 会让压缩失去意义。合理做法是保留当前任务真正启用的最近技能，并让模型在需要时重新读取其他技能。技能系统提供按需加载，摘要系统提供有限保真，两者必须配合。",
-        "自定义技能作者也应减少无关篇幅，把不可违反的约束放在清楚标题下，并用稳定路径引用大段参考材料。上下文系统能保护重要内容，却无法替作者判断每一句都同等重要。写得越聚焦，跨多轮运行越可靠。",
+        "并非所有中间件每次都存在。模型支持 vision 才追加 ViewImage；plan mode 开启才有 Todo；MCP 延迟发现开启且存在 deferred tools 才有对应过滤器；循环检测和 token budget 也由配置控制。所谓‘当前链’只能从这次解析后的 AppConfig 与 runtime config 得出。",
+        "Memory 的条件尤其容易写错。普通 middleware mode 会保留 MemoryMiddleware，在 after_agent 阶段被动提交对话。tool mode 通常改成让模型显式调用 memory_search、memory_add 等工具，因此默认跳过被动写中间件；但某些后端仍依赖对话级抽取，可以声明在 tool mode 下保留 passive writes。不要把 mode 名称当成统一实现细节。",
+        "DeerFlow 还允许程序传入 custom middlewares，并从受信任的 operator 配置加载类路径。它们被放在终态、安全与澄清尾部之前。更完整的 extension system 会在整条内置链形成后，按语义位置合并 contribution。这个扩展点很强，因为加载的类可以执行任意 Python；它属于部署信任边界，不应让普通用户通过页面随意写入。",
+        "排查某个扩展‘没生效’，先确认它是否成功实例化，再看贡献的是 model、tool 还是生命周期位置，最后看外层是否在它之前短路。例如授权已经拒绝工具时，内层业务审计可能根本不会被调用；这不是丢事件，而是你的观测点放在了拒绝之后。",
+        "本章的重点不是让你自己新增中间件，而是让你知道 DeerFlow 的行为来自‘基础循环 + 当前装配出来的控制链’。只读 Lead Agent Prompt，永远解释不完整。",
       ],
-      snippetId: "04-skill-preservation",
+      snippetId: "04-memory-condition",
     },
     {
-      id: "tool-output-budget",
-      title: "失败现场：一次超大搜索结果挤掉了真正目标",
+      id: "reverse-after-model-failure",
+      title: "失败现场：组件都在，却因为 after_model 顺序做错了",
       eyebrow: "失败现场",
       paragraphs: [
-        "假设搜索工具返回二十万字符网页正文。如果全部进入 ToolMessage，下一轮可能因为窗口超限失败，也可能把最前面的用户目标和 Skill 规则挤到模型注意力边缘。页面表现为模型突然忘记要生成 sales-review.md，反复总结某一页资料。",
-        "一次 grep、网页抓取或日志查询可能返回几十万字符。工具执行成功不代表输出应该原样喂给模型。ToolOutputBudgetMiddleware 依据配置限制内容，把过大的结果截断或降级，同时保留模型继续工作的必要提示。",
-        "预算发生在工具与模型的接缝处。太早限制会让工具无法生成完整文件，太晚限制则 provider 已经收到超长请求。DeerFlow 区分工具的真实产物与 ToolMessage 表示：文件可以完整留在 Sandbox，消息只携带路径、摘要或有限预览。",
-        "错误输出同样需要预算。编译失败可能喷出巨大堆栈，网页工具可能返回错误页 HTML。如果错误处理中间件把所有内容塞回上下文，Agent 会在重复重试中迅速耗尽窗口。限制长度并保留错误类型、命令和尾部信息通常更有用。",
-        "调预算时不要只追求更小。截断过度会让模型看不到关键证据，开始猜测或重复调用。应观察具体工具的返回分布，给搜索、命令和文件读取不同上限，并通过路径让模型能分段读取，而不是一次吞下全部。",
+        "假设 provider 因安全策略结束响应，但返回对象里仍残留一个 tool call。正确行为是先由 SafetyFinishReasonMiddleware 清掉不应执行的调用，再让 TerminalResponse 和其他统计组件看到清理后的消息。如果统计先把残留调用当成正常动作，页面会显示一个永远等不到结果的工具；更糟时路由还可能尝试执行它。",
+        "源码故意把 Safety 注册在 TerminalResponse 与 configured middlewares 后面，因为 after_model 会逆序派发：列表越靠后，after_model 越早执行。‘后注册’在这里恰好是‘先清理’。ClarificationMiddleware 必须最后，也是为了让澄清中断在预期位置拦截，而不被普通结束逻辑误判。",
+        "这类故障的表象通常很迷惑：工具实现没被调用，模型消息也存在，UI 却一直显示进行中。正确排查不是给模型换 Prompt，而是把原始 AIMessage、每个 after_model 补丁、最终路由决定按顺序比较。找到哪一步应该删除或改写字段却没有做，问题就从‘Agent 玄学’变成普通控制流错误。",
+        "另一个常见故障是异常被内层转成 ToolMessage 后，外层又把 status 当 success。解决它需要统一元数据契约，而不是在每个页面猜文本是否包含 Error。Middleware 的价值不仅是拆模块，也是在模块接缝上固定可机器判断的输入输出。",
+        "当 sales-review.md 没生成时，可以按四层查：线程和 Sandbox 是否准备好；模型是否真的发出 write_file；工具门卫在哪一层拒绝或异常；最终 Run 是否因澄清、安全或预算进入另一种终态。这样即使读者记不住类名，也能定位负责边界。",
       ],
-      snippetId: "04-tool-output-budget",
+      snippetId: "04-terminal-tail",
+      note: "注册顺序不是执行顺序的同义词。先看 hook 类型，再判断正序、逆序或 wrapper 嵌套。",
     },
     {
-      id: "memory-is-not-history",
-      title: "如果没有摘要与记忆分工，旧任务会污染新任务",
-      eyebrow: "记忆",
+      id: "counterfactual",
+      title: "如果没有 Middleware，Agent 会失去什么",
+      eyebrow: "如果没有它",
       paragraphs: [
-        "如果没有摘要，当前 Thread 会随着每轮工具调用无限增长；如果把摘要直接当长期记忆，下一次无关任务又会收到本次销售复盘的临时状态。两者解决的时间范围不同，不能用同一份文本偷懒代替。",
-        "MemoryMiddleware 处理的是跨线程仍有价值的事实，例如偏好、长期项目背景和稳定约束。它不会把每条消息都永久注入未来对话；那样既昂贵，也会把一次性指令误当成长期身份。",
-        "记忆更新会异步进入带去抖的队列，由 updater 从对话中提取候选事实，再写入按用户和 Agent 隔离的存储。它是 best-effort：进程若在定时任务 flush 前退出，最近一次更新可能尚未落盘。下一次运行时，中间件只能读取已经写成功的相关记忆。",
-        "摘要与记忆经常被混淆。摘要服务当前 Thread，目标是让同一任务继续；记忆服务未来 Thread，目标是减少用户重复解释。前者保留控制流和近期证据，后者只保留稳定、高价值事实。把摘要直接当记忆，会把旧任务的临时状态带到新任务。",
-        "最安全的记忆设计包含可见性和可删除性。用户应能知道系统记住了什么，错误事实应能修正或移除。技术上也要让记忆存储与 checkpoint 分离：清理一个线程不必抹掉全部偏好，关闭记忆也不影响 Run 的恢复能力。",
+        "如果所有规则都塞进系统提示，模型可以答应遵守，却无法形成确定性的路径隔离、授权拒绝、token 计数和异常包装。Prompt 能影响选择，不能替代操作系统边界和机器可验证状态。",
+        "如果把所有逻辑都写进每个工具，上传、记忆、摘要、终态和 tracing 会在几十个工具里重复，行为难以保持一致。Middleware 把横跨多个模型或工具调用的规则放到共同接缝，让单个工具只实现自己的能力。",
+        "如果有中间件却没有顺序契约，系统仍会产生隐蔽错误：清洗发生得太晚、收据漏掉短路、记忆在压缩后才看见残缺历史、安全终止被普通完成覆盖。可组合只有在输入、输出和顺序都清楚时才成立。",
+        "最短的心智模型是：Agent loop 决定下一步是什么，Middleware 决定这一步在现实系统里以什么条件发生。下一章再把其中‘塑造输入’这一组拆开，看看模型真正收到的 Context。",
       ],
-      snippetId: "04-memory-queue",
-      note: "历史回答过去说过什么；摘要回答当前任务还需要什么；记忆回答未来任务仍值得知道什么。",
     },
     {
       id: "check-understanding",
       title: "检查你是否真的懂了",
       eyebrow: "检查理解",
       paragraphs: [
-        "把“上下文”拆成来源和寿命后，很多模型问题都会变得可检查。下一章会继续拆开工具 schema、Skill 指令和 MCP 工具，解释它们为什么都能影响行为，却不是同一种能力。",
+        "不用背中间件清单，只要能把现象放回正确接缝，并根据 hook 类型推断顺序，你就掌握了这章最重要的能力。",
       ],
       bullets: [
-        "Thread 历史里存在 sales-notes.pdf，为什么模型这一轮仍可能完全看不到它？",
-        "摘要与长期记忆分别服务哪个时间范围，为什么不能共用一份文本？",
-        "超大工具结果被移到 outputs 并只留摘要时，完整数据和模型可见表示分别在哪里？",
+        "模型已经返回 write_file 调用，为什么 sales-review.md 仍可能完全没有被写入？",
+        "某个中间件在列表里排得更后，为什么它的 after_model 反而可能先执行？",
+        "工具被 ReadBeforeWrite 拒绝时，模型、页面和审计系统分别应看到什么证据？",
       ],
     },
   ],

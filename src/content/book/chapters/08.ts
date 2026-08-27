@@ -2,204 +2,188 @@ import type { BookChapter } from "../types";
 
 const chapter: BookChapter = {
   slug: "08",
-  title: "任务跑十分钟后，系统怎样知道发生了什么",
-  subtitle: "四份事实，分别回答状态、管理、历史与现场",
-  dek: "sales-review.md 生成途中页面重连，数据库仍显示 running，但当前进程可能已没有 task。此时不能只相信一张表：Checkpoint、RunRecord、RunEventStore 与 StreamBridge 各自保存不同事实；持久化能留下证据，却不自动提供跨 worker 接管。",
-  englishTitle: "Long-running Work",
+  title: "什么时候该交给 Sub-agent",
+  subtitle: "隔离的是对话，继承的是工作边界",
+  dek: "为了完成 sales-review.md，Lead Agent 可以把市场、产品和渠道原因分别交给 Sub-agent 调查。子 Agent 不是第二个完整 DeerFlow，也不是复制父对话的分身；它获得一段自洽任务、受限工具和共享文件边界，在独立循环里工作后只把结果交回父 Agent。",
+  englishTitle: "Sub-agents",
   englishSummary:
-    "DeerFlow separates long-running facts into LangGraph checkpoints, RunStore status records, and ordered events for delivery and replay. SQLite gateway startup marks persisted active runs without a local task as errors, but each live asyncio task still belongs to one RunManager process; cross-worker leasing and takeover are not implemented.",
+    "A DeerFlow sub-agent is a bounded agent runtime with its own prompt, tools, skills, turn budget, cancellation state and token accounting. The task tool selects a registered configuration, narrows the assignment, shares only necessary sandbox and thread data, and returns a compact result to the lead agent.",
   diagram: {
-    title: "同一个 run_id 的四份事实",
+    title: "一次受限委派的四个边界",
     caption:
-      "图状态、管理状态、可查询事件和实时连接相互关联，但任何一份都不能单独证明工作仍在执行。",
-    kind: "layers",
+      "父 Agent 交出局部问题；Executor 重建上下文；双方共享线程文件范围；最终字符串回到父循环。",
+    kind: "flow",
     steps: [
-      { label: "Checkpoint", detail: "图下一次能读取的 ThreadState" },
-      { label: "RunRecord", detail: "pending、running、success 或 error" },
-      { label: "RunEventStore", detail: "可按 run_id 查询的消息与 trace 事件" },
-      { label: "StreamBridge", detail: "当前 SSE 订阅者收到的实时事件" },
+      { label: "Parent", detail: "写出市场因素的自洽局部任务" },
+      { label: "task Tool", detail: "解析类型、限制并创建 Executor" },
+      { label: "Child loop", detail: "新消息列中独立调用模型与工具" },
+      { label: "Result", detail: "最终文本与文件路径回到父 Agent" },
     ],
   },
-  map: ["图状态", "管理事实", "事件历史", "实时连接"],
-  englishMap: ["Run input", "Checkpoint", "Run record", "Ordered events"],
+  map: ["task tool", "Subagent registry", "Executor loop", "Result back to lead"],
+  englishMap: ["Task tool", "Subagent registry", "Executor loop", "Result to lead"],
   snippets: [
     {
-      id: "08-run-journal",
+      id: "06-task-tool",
       language: "python",
-      label: "runtime/journal.py · RunJournal",
+      label: "tools/builtins/task_tool.py",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/journal.py",
-      code: `def __init__(
-    self,
-    run_id: str,
-    thread_id: str,
-    event_store: RunEventStore,
-    *,
-    track_token_usage: bool = True,
-    flush_threshold: int = 20,
-    progress_reporter: Callable[[dict], Awaitable[None]] | None = None,
-    progress_flush_interval: float = 5.0,
-):`,
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/tools/builtins/task_tool.py",
+      code: `@tool("task", parse_docstring=True)
+async def task_tool(
+    runtime: Runtime,
+    description: str,
+    prompt: str,
+    subagent_type: str,
+    tool_call_id: Annotated[str, InjectedToolCallId],
+) -> str | Command:`,
     },
     {
-      id: "08-checkpointer",
+      id: "06-subagent-stream",
       language: "python",
-      label: "runtime/checkpointer/async_provider.py",
+      label: "subagents/executor.py · _aexecute",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/checkpointer/async_provider.py",
-      code: `@contextlib.asynccontextmanager
-async def make_checkpointer(app_config: AppConfig | None = None) -> AsyncIterator[Checkpointer]:`,
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/subagents/executor.py",
+      code: `async for chunk in agent.astream(state, config=run_config, context=context, stream_mode="values"):  # type: ignore[arg-type]
+    # Cooperative cancellation: check if parent requested stop.
+    # Note: cancellation is only detected at astream iteration boundaries,
+    # so long-running tool calls within a single iteration will not be
+    # interrupted until the next chunk is yielded.
+    if result.cancel_event.is_set():
+        logger.info(f"[trace={self.trace_id}] Subagent {self.config.name} cancelled by parent")
+        result.try_set_terminal(
+            SubagentStatus.CANCELLED,
+            error="Cancelled by user",
+            token_usage_records=collector.snapshot_records(),
+        )
+        return result`,
     },
     {
-      id: "08-event-store",
+      id: "06-registry-resolution",
       language: "python",
-      label: "runtime/events/store/base.py · RunEventStore",
+      label: "subagents/registry.py · get_subagent_config",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/events/store/base.py",
-      code: `@abc.abstractmethod
-async def list_events(
-    self,
-    thread_id: str,
-    run_id: str,
-    *,
-    event_types: list[str] | None = None,
-    limit: int = 500,
-) -> list[dict]:`,
-    },
-    {
-      id: "08-run-record",
-      language: "python",
-      label: "runtime/runs/manager.py · RunRecord",
-      sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/runs/manager.py",
-      code: `@dataclass
-class RunRecord:
-    """Mutable record for a single run."""
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/subagents/registry.py",
+      code: `# Step 1: Look up built-in, then fall back to custom_agents
+config = BUILTIN_SUBAGENTS.get(name)
+if config is None:
+    config = _build_custom_subagent_config(name, app_config=app_config)
+if config is None:
+    config = _build_managed_subagent_config(name, app_config=app_config)
+if config is None:
+    return None
 
-    run_id: str
-    thread_id: str
-    assistant_id: str | None
-    status: RunStatus
-    on_disconnect: DisconnectMode
-    multitask_strategy: str = "reject"
-    metadata: dict = field(default_factory=dict)
-    kwargs: dict = field(default_factory=dict)
-    created_at: str = ""
-    updated_at: str = ""
-    task: asyncio.Task | None = field(default=None, repr=False)
-    abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)`,
+# Step 2: Apply per-agent overrides from config.yaml agents section.
+# Only explicit per-agent overrides are applied here. Global defaults
+# (timeout_seconds, max_turns at the top level) apply to built-in agents
+# but must NOT override custom agents' own values — custom agents define
+# their own defaults in the custom_agents section.
+subagents_config = _resolve_subagents_app_config(app_config)
+is_builtin = name in BUILTIN_SUBAGENTS
+agent_override = subagents_config.agents.get(name)
+
+overrides = {}`,
     },
     {
-      id: "08-stream-bridge",
+      id: "06-initial-state",
       language: "python",
-      label: "stream_bridge/async_provider.py · backend boundary",
+      label: "subagents/executor.py · _build_initial_state",
       sourceUrl:
-        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/stream_bridge/async_provider.py",
-      code: `if config is None or config.type == "memory":
-    from deerflow.runtime.stream_bridge.memory import MemoryStreamBridge
+        "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/subagents/executor.py",
+      code: `messages: list[Any] = []
+if system_parts:
+    self._assembled_system_prompt = "\\n\\n".join(system_parts)
+    messages.append(SystemMessage(content=self._assembled_system_prompt))
 
-    maxsize = config.queue_maxsize if config is not None else 256
-    bridge = MemoryStreamBridge(queue_maxsize=maxsize)
-    logger.info("Stream bridge initialised: memory (queue_maxsize=%d)", maxsize)
-    try:
-        yield bridge
-    finally:
-        await bridge.close()
-    return
+# Then the actual task
+messages.append(HumanMessage(content=task))
 
-if config.type == "redis":
-    raise NotImplementedError("Redis stream bridge planned for Phase 2")`,
+state: dict[str, Any] = {
+    "messages": messages,
+}`,
     },
   ],
   sections: [
     {
-      id: "three-timelines",
-      title: "现场：页面说 running，当前 worker 却找不到 task",
+      id: "delegation-is-a-tool-call",
+      title: "现场：把市场因素单独交出去调查",
       eyebrow: "现场",
       paragraphs: [
-        "销售复盘已运行十分钟。Agent 已读取 sales-notes.pdf，最后一个页面事件说正在搜索，刷新后 Run API 仍返回 running，但新的 worker 没有这个 run_id 对应的 asyncio task。用户最自然的问题是“它到底还在不在跑”，而系统必须先说清自己查的是哪一份事实。",
-        "先给答案：Checkpoint 保存图状态；RunRecord 保存管理状态；RunEventStore 保存可查询的消息和 trace 事件；StreamBridge 服务正在连接的 SSE 消费者。前两者不是事件流，后两者也不是图 checkpoint。四份事实可以核对，却不会自动互相修复。",
-        "Checkpoint 包含消息、待办、SandboxState、artifacts 等可序列化 ThreadState。RunStore 中的记录包含 run_id、状态、时间、统计和最终摘要。RunJournal 把运行中观察到的内容整理后写入 RunEventStore，并可定期报告进度。StreamBridge 则把当前 chunk 交给订阅者。",
-        "如果只有 checkpoint，系统知道图走到哪里，却无法快速列出一次 Run 的管理状态；如果只有 RunRecord，知道 success 或 error，却无法还原模型上下文；如果只有事件流，界面能回看过程，却不能继续 LangGraph 状态。",
-        "RunJournal 片段的输入是 run_id、thread_id、event_store 和 flush 配置，输出不是图状态，而是一批可查询事件与统计。下一位消费者是事件查询、进度同步或调试工具。它和向浏览器实时推送的 bridge 使用场景不同，即使二者内容有关联。",
-        "因此这里的正确心智模型不是几条时间线自动互相修复，而是四份可核对证据：Checkpoint 回答图保存了什么，RunRecord 回答管理层最后写了什么，RunEventStore 回答历史留下什么，StreamBridge 回答订阅者正在看到什么。先分清问题，再决定重试或人工结算。",
+        "Lead Agent 已从 sales-notes.pdf 发现销售、产品和渠道三组线索。市场数据调研相对独立，它可以调用 task 工具，description 写“调查外部市场因素”，prompt 则明确时间范围、需要的证据、可用文件和返回格式。父 Agent 自己继续整理内部访谈。",
+        "先给答案：Sub-agent 适合能写成自洽输入、值得独立跑多轮、结果又能压缩回传的局部任务。只需要读一次文件或调一次 API 时，普通 Tool 更便宜；任务严重依赖父对话里的隐含语境时，留在 Lead Agent 更可靠。",
+        "Lead Agent 通过 task 工具发起委派。参数包含简短 description、完整 prompt 和 subagent_type。description 用于进度与记录，prompt 是执行者真正收到的任务，type 则从注册表选择配置。三者分开，避免把 UI 标题当作工作说明。",
+        "对模型而言，委派仍是一种工具调用，因此会进入普通的参数校验、权限、事件和 ToolMessage 流程。对运行时而言，它比普通工具更重：需要创建 Agent、装配模型与工具、维护取消状态、统计 token，并可能持续多个轮次。",
+        "task_tool 代码片段的输入包含 runtime、description、prompt、subagent_type 与注入的 tool_call_id，输出是字符串或携带状态更新的 Command。下一位消费者仍是父 Agent 的工具结果与状态 reducer。虽然调用形式像普通工具，内部却会创建 SubagentExecutor 并运行另一条 Agent 图。",
+        "好的委派 prompt 应包含目标、输入、边界和期望输出，而不是只说帮我研究。子 Agent 不自动拥有父 Agent 的全部思考过程；任务写得不自洽，它只能重新探索或返回缺信息。委派质量首先是接口设计问题。",
       ],
-      snippetId: "08-run-journal",
+      snippetId: "06-task-tool",
     },
     {
-      id: "checkpoint-backends",
-      title: "状态快照：四份事实在一次崩溃后可能不同步",
+      id: "registry-selects-runtime",
+      title: "subagent_type 选择的是整套运行配置",
+      eyebrow: "配置",
+      paragraphs: [
+        "SubagentRegistry 保存具名配置，例如 general-purpose 或 bash agent。配置不只是提示词，还包括模型、最大轮次、系统提示、可用工具和技能。Lead Agent 选择一个类型，相当于选择了一组预先审查的执行边界。",
+        "通用子 Agent 适合研究、分析和多工具任务；更窄的执行者可以只开放 bash 或特定技能。窄配置减少错误选择和上下文成本，也降低权限面。若所有任务都交给拥有全部工具的通用执行者，多 Agent 只会增加开销，不会增加结构。",
+        "注册表把创建逻辑与调用逻辑分开。task 工具不需要知道每种执行者如何配置，Executor 只接收解析后的 SubagentConfig。新增类型时修改配置和注册，不必在 Lead Agent Prompt 里硬编码分支。",
+        "片段的查找顺序是先内置类型，再尝试 config 中的 custom_agents，再查管理员管理的 subagent，最后应用每个 Agent 的显式覆盖。自定义 Agent 自己的默认值不会被全局 max_turns 或 timeout 粗暴替换。解析后的 SubagentConfig 下一步交给 Executor，用来构建模型、技能、工具和限制。",
+      ],
+      snippetId: "06-registry-resolution",
+    },
+    {
+      id: "narrowed-context",
+      title: "状态快照：父消息很多，子消息最初只有两层",
       eyebrow: "状态快照",
       paragraphs: [
-        "崩溃前一刻，Checkpoint 可能已保存“正在搜索渠道数据”的 messages；RunRecord 最后一次写成 running；RunEventStore 已有前 42 条事件；MemoryStreamBridge 中只保留最近窗口，并随着进程退出全部消失。重启后这些结果同时成立，不能用 RunRecord 的 running 覆盖其他证据。",
-        "make_checkpointer 是异步上下文管理器，支持 memory、sqlite 和 postgres。没有配置时回退 InMemorySaver，适合本地试用；进程退出后状态消失。SQLite 适合单机持久化；Postgres 适合共享服务和多 worker。",
-        "工厂优先兼容旧 checkpointer 配置，再读取统一 database 配置，最后才用内存。迁移期间旧部署可以继续工作，新部署把 checkpoint、Store 与应用数据放到一致后端。优先级写在一个入口中，避免不同模块各自解释配置。",
-        "SQLite 的路径准备放到 asyncio.to_thread，Postgres 使用异步连接池并设置 keepalive。持久化不是简单 new 一个 saver；连接建立、schema setup 和退出清理都在应用 lifespan 中完成，避免每个 Run 重复打开数据库。",
-        "切换后端前要理解一致性边界。多 worker 不能共享进程内 memory；SQLite 也不适合多个容器并发写同一宿主文件。即便换成共享数据库，task、abort_event 与 MemoryStreamBridge 仍是进程内对象，部署规模改变时必须一起审查。",
+        "委派前，父 ThreadState.messages 里已有用户目标、sales-notes.pdf 内容、搜索结果和多轮工具调用。子 Agent 的初始 messages 不复制这些历史：第一层是配置 system prompt 与可发现 Skill 的元数据索引，第二层是‘调查市场因素’的 HumanMessage。需要的访谈事实必须写入 prompt 或放入共享文件。",
+        "Executor 构建初始 state 时，先解析允许的技能，但不会把所有 SKILL.md 正文急切塞入系统消息。它加入技能发现元数据，完整正文只在 slash activation 或实际读取时加载；随后再追加 task 的 HumanMessage。这样既满足某些 provider 只接受开头一个 SystemMessage 的要求，也避免无关技能吃满窗口。",
+        "父线程消息不会整段复制。子 Agent 只收到任务描述、系统边界和可发现能力，从而避免几十轮历史占满窗口，也减少无关用户信息扩散。确实需要的事实应由 Lead Agent 写进 prompt，或放在双方可访问的工作文件中。",
+        "SandboxState、ThreadData 与 thread_id 可以从父运行传入。共享这些边界，让子 Agent 能在同一线程空间读取 sales-notes.pdf 或写调查笔记；但共享的是稳定 id、目录范围和状态数据，不是父 Agent 的消息列、模型对象或内部思考。",
+        "技能还可以声明 allowed tools，Executor 在构建初始 state 时据此过滤工具。子 Agent 不会拿到 task 工具，因此不能在内部继续递归委派；这不是靠提示词劝它别做，而是能力列表里根本没有入口。上下文收窄和权限收窄在同一装配阶段完成。",
       ],
-      snippetId: "08-checkpointer",
+      snippetId: "06-initial-state",
     },
     {
-      id: "events-and-replay",
-      title: "Last-Event-ID 恢复的是读取位置，不是 Agent task",
-      eyebrow: "事件",
-      paragraphs: [
-        "这里存在两套独立游标。RunEventStore 为同一 Thread 的事件分配递增整数 seq，查询时可以再按 run_id 过滤；MemoryStreamBridge 则为每条 Run 的实时事件生成字符串 id，SSE 客户端把它作为 Last-Event-ID 带回。二者来源、范围和格式都不同，不能直接比较。",
-        "Last-Event-ID 只表示这个 SSE 消费者在当前 Bridge 流里看到哪里。没有它，重连只能从当前可用窗口重新读取；有它，也不会创建新的 run_agent，更不会恢复已经死亡的 asyncio task。RunEventStore.seq 服务历史查询，Bridge id 服务实时重连，各自只在自己的通道内去重和翻页。",
-        "事件 Store 负责可查询的 list；固定版本实际可用的实时 Bridge 只有 MemoryStreamBridge，负责 publish 和 wait。代码片段显示配置 Redis 会直接抛出 NotImplementedError，因此它还没有解决多 worker 的实时扇出。不能把数据库事件存储与实时 bridge 当成同一个可替换后端。",
-        "保留窗口会裁剪旧事件。客户端游标早于 MemoryStreamBridge 最早保留位置时，服务端记录 warning，再从当前最早事件继续；服务端不会发出明确的 gap 事件。客户端应按 id 去重，但仅凭这条流无法精确知道缺失区间，必要时要重新读取 Thread、Run 与可查询事件。",
-        "没有新事件时，订阅器会定期得到 heartbeat sentinel；流结束时得到 end sentinel。心跳只证明连接等待逻辑仍在工作，不证明模型节点正在进步。end 只说明该实时流不会再发新事件，RunRecord 是否 success 仍要看终态。",
-        "终止标记也属于事件协议。它告诉流式订阅者不会再有新事件；wait 接口则查询 RunRecord 的终态。两条路径通常由同一个 worker 结算，却仍应分别检查，因为连接结束与状态成功不是同一个事实。",
-      ],
-      snippetId: "08-event-store",
-    },
-    {
-      id: "ownership-and-recovery",
-      title: "失败现场：取消请求落到了另一个 worker",
+      id: "independent-loop",
+      title: "失败现场：点击取消，不代表长工具立刻消失",
       eyebrow: "失败现场",
       paragraphs: [
-        "RunRecord 同时含有可持久化字段和进程内字段。status、时间、模型与统计可以写进 RunStore；task、abort_event 和 abort_action 则只在当前 Python 进程有效。看到数据库中一条 running 记录，不能反推出仍有活跃 asyncio task。",
-        "取消也遵循这个边界。RunManager.cancel 只能设置本机 record 的 abort_event 并取消本机 task；路由若从持久层读到记录、却在当前 worker 找不到活跃对象，会返回不能取消的冲突，而不是让其他 worker 接管 task。共享 RunStore 让记录可见，不等于共享执行所有权。",
-        "共享数据库和数据库事件存储可以改善多进程的持久化可见性，但当前进程内 MemoryStreamBridge 不提供跨 worker 扇出，它们也不会自动生成 owner lease、heartbeat 或 takeover。若部署需要跨 worker 的可靠取消与孤儿恢复，还要增加粘性路由、外部队列，或实现显式的所有权协议。",
-        "interrupt 与 rollback 也要区分：interrupt 请求停止并保留当前进度，rollback 会使用 Run 开始前保存的 checkpoint 快照尝试恢复旧线程状态。两者都依赖当前 RunManager 能操作本地 task；持久化快照不会自动把取消请求路由到所有者。",
-        "无论 success、error 还是取消，worker 的 finally 路径都还要 flush journal、同步 Run 状态和线程摘要、发布 end，并按策略延迟清理实时流。模型最后一条 AIMessage 已出现，只代表图接近结束；这些结算动作失败时，用户可能看见正文却仍查到不一致终态，所以排障必须把 finally 也算进 Run。",
+        "Executor 使用 create_agent 构造独立图，再通过 astream 逐步执行。run_config 设置 recursion_limit、callbacks 和调用标签；context 带入 thread_id 与 AppConfig。它不是在主 Agent 当前模型调用里递归生成文字，而是一段真正可观察的子运行。",
+        "流式 values 让 Executor 收集每轮状态中的 AIMessage，并保留最终回答。捕获消息时按 id 去重，避免同一状态快照重复追加。最终结果只取最后一条 AIMessage 的可读内容，主 Agent 不需要吞下子循环的全部轨迹。",
+        "取消是协作式的。片段明确写出 Executor 只在 astream 迭代边界检查 cancel_event；如果搜索工具内部等待远端服务两分钟，这一轮没有产出 chunk，点击取消不会瞬间强杀它。工具返回、抛错或产生下一个边界后，Executor 才观察到取消并设置 CANCELLED。",
+        "最大轮次和超时为每个子 Agent 单独配置。子任务耗尽预算不应让主 Run 无声消失；Executor 返回明确状态与错误，Lead Agent 决定重试、换方法、缩小任务或向用户解释。局部失败需要回到上层决策。",
+        "运行期间还会向父侧发送 task_started、task_running、task_completed 等生命周期事件，使页面能把局部进度归到对应 task_id。事件是观察面，不是另一份父消息历史；真正回到父模型继续推理的仍是 task 工具最终字符串。",
+        "可以把事件和结果并排：task_started 说明 Executor 已建立，task_running 可以携带阶段性状态，task_completed 说明子循环已经结算；父模型真正收到的 ToolMessage 则是最终文本或错误描述。页面可以用事件画进度，Lead Agent 用 ToolMessage 做下一步判断，两类消费者不必争用同一份完整 transcript。",
+        "若三个调查并行，父 Agent 还要为每个 task_id 保存对应问题，等结果回流后再合并。市场结果不能自动覆盖渠道结果，子 Agent 写入同一文件也可能互相踩踏。更安全的约定是每个子任务写独立中间文件，父 Agent 最后统一生成 sales-review.md，并负责调用 present_files。",
       ],
-      snippetId: "08-run-record",
+      snippetId: "06-subagent-stream",
     },
     {
-      id: "debug-from-facts",
-      title: "如果没有四份事实分工，恢复就只剩猜测",
+      id: "results-not-transcripts",
+      title: "如果没有上下文边界，多 Agent 只会复制混乱",
       eyebrow: "如果没有它",
       paragraphs: [
-        "如果只保存聊天消息，系统无法快速判断 Run 是 pending 还是 error；如果只保存 RunRecord，模型下一次不知道工具已经做过什么；如果只有实时 SSE，页面关闭后现场全部消失；如果把 StreamBridge 当持久事件库，内存保留窗口一裁剪就丢掉历史。",
-        "遇到页面一直运行中，先查 RunRecord 的状态和 updated_at，再看当前 worker 是否仍持有同一 run_id 的内存记录与 task，最后查终止事件和前端游标。SQLite Gateway 启动时，reconcile_orphaned_inflight_runs 会把没有本地 task 的 pending 或 running 记录自动结算为 error；其他后端与跨 worker 接管仍需部署层处理。",
-        "这个函数名里的 recovered 容易误导。它遍历持久层 inflight 记录，跳过当前内存里确有活跃 Run 的项，把其余状态写成 error，并返回被修正的记录。它没有调用 agent.astream、没有从 checkpoint 重新创建 task，也没有迁移执行所有权；这里的 recovery 是从歧义状态恢复为明确错误。",
-        "遇到对话丢步骤，查最新 checkpoint 的 channel values 与 checkpoint id，再对照 Run 的输入和事件序列。不要先从聊天渲染猜测，因为 UI 可能只缺一个 replay 片段，底层状态仍完整。",
-        "遇到重复消息，要在两条通道内分别查。持久历史用 RunEventStore.seq 判断是否写入了重复事件；实时页面用 Last-Event-ID 和 Bridge 事件 id 判断是否重放。不能把整数 seq 与字符串 Last-Event-ID 直接比较；若各自通道都出现新标识，再检查是否启动了重复 Run 或重复发布。",
-        "最终原则是把观察映射到四份事实：Checkpoint 是否正确，Run 管理状态是否正确，RunEventStore 是否留下可查询历史，StreamBridge 交付是否连续。日志用于解释这些事实，不替代它们；当前实现的进程内所有权缺口也必须作为部署约束记录下来。",
+        "如果每个子 Agent 都复制父线程全部历史，三份调查会各自携带相同的长工具结果、用户隐私和无关思考，token 成本成倍增加，子任务反而不清楚。如果它们都能继续调用 task，委派树还能无限展开，父 Agent 很难追踪谁负责最终结论。",
+        "子 Agent 完成后，SubagentResult 包含 task_id、状态、最终文本、错误、捕获的 AI 消息与 token 记录。task 工具把适合主 Agent 继续判断的部分转换为 ToolMessage。主 Agent 获得结论和引用路径，而不是被迫重演全部子循环。",
+        "大型产物应写入共享 Sandbox。市场子 Agent 可以写一份调查笔记，再在最终文本中说明路径；Lead Agent 按需读取并整合到 sales-review.md。共享文件是稳定交接面，但最终对用户展示仍要由 present_files 登记 Artifact。",
+        "并行委派只有在任务互不依赖时才有价值。若 B 必须读取 A 的结论，先后执行更清楚；若多个子 Agent 同时修改同一文件，还需要额外锁或分区。多 Agent 不能自动消除共享状态冲突。",
+        "是否委派可以用三个问题判断：任务能否写成自洽输入，是否值得独立消耗多个轮次，结果能否压缩成清楚交付。任一答案为否，Lead Agent 自己调用一两个工具往往更快、更可靠。",
+        "还有一个常被忽略的失败：子 Agent 正确完成调查，但最终字符串只写“已完成”，没有结论和文件路径。Executor 虽然 success，父 Agent 仍拿不到可用证据。委派契约必须同时规定输出形状，例如结论、证据 URL、置信度与中间文件路径；技术终态和业务可用性是两次不同检查。",
       ],
-      bullets: [
-        "状态错：查 Checkpoint，而不是只看最后一条页面消息。",
-        "运行卡：查 RunRecord，再核对当前 worker 的 task 与 abort_event。",
-        "消息漏：对照 RunEventStore、Last-Event-ID 与 Bridge 保留窗口。",
-        "文件不可见：回到 outputs 与 ThreadState.artifacts 的交付链。",
-      ],
-      snippetId: "08-stream-bridge",
-      note: "可靠的长时运行不承诺永不失败；它承诺失败后仍能判断发生了什么，并安全地走到终态。",
+      note: "子 Agent 的价值来自边界清楚的独立工作，不来自 Agent 数量本身。",
     },
     {
       id: "check-understanding",
       title: "检查你是否真的懂了",
       eyebrow: "检查理解",
       paragraphs: [
-        "到这里，同一条 sales-review.md 任务已经从浏览器走到 Run、Agent、上下文、能力、Sub-agent、Sandbox 和运行时事实。能回答下面的问题，就已经拥有一张可用于读源码和排故的 DeerFlow 地图。",
-        "最后请保留一个判断习惯：看到“持久化”“恢复”“流式”这些词时，继续追问持久化的是什么、恢复到哪一层、流给谁看。DeerFlow 固定版本留下了很多可靠证据，但证据、重新执行和高可用接管是三种不同能力。",
-        "分清它们，才不会把一次成功重连误解成任务已经被新进程恢复。",
+        "判断是否委派时，不要先问“能不能并行”，先问输入和输出边界是否能写清。下一章会沿共享 Sandbox 继续追踪调查笔记和最终报告怎样真正走到用户面前。",
+        "一个实用自测是：只把 prompt 和允许读取的文件交给另一位工程师，他能否独立完成？如果仍需要不断追问父 Agent 的隐含想法，就不该委派；如果交付物和验收条件一眼可见，Sub-agent 才真正隔离了复杂度。",
       ],
       bullets: [
-        "RunRecord 显示 running，而 MemoryStreamBridge 没有新事件时，为什么不能只相信其中一份？",
-        "Last-Event-ID 能恢复什么，为什么它不能接管已经死亡的 Agent task？",
-        "reconcile_orphaned_inflight_runs 为什么是状态对账，而不是执行恢复？",
+        "子 Agent 为什么不直接复制父 Agent 关于 sales-notes.pdf 的全部消息？",
+        "父子共享 SandboxState 与 thread_id，究竟共享了什么，又没有共享什么？",
+        "长时间工具调用中点击取消，为什么可能要等到下一个 astream 边界才生效？",
       ],
     },
   ],

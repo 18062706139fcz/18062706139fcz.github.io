@@ -31,7 +31,7 @@ export function BookHeader({
         <span>DEERFLOW BOOK</span>
       </Link>
       <div className="book-reader-actions">
-        <span className="book-reader-count">{chapter} / 08</span>
+        <span className="book-reader-count">{chapter} / 10</span>
         {contentsEnabled ? (
           <button
             aria-label="打开本章目录"
