@@ -6,13 +6,13 @@
 
 ## 方案选择
 
-复用 DeerFlow 官方仓库 `frontend/public/favicon.ico` 中的 32×32 鹿图形。构建时将同一图形作为 PNG 由 Next.js App Router 的根级 `icon` 元数据路由输出；Next.js 自动为所有页面注入 `rel="icon"`、`type="image/png"` 和 `sizes="32x32"`。
+复用 DeerFlow 官方仓库 `frontend/public/favicon.ico` 中的 32×32 鹿图形，并把原文件放到 Next.js App Router 根级 `app/favicon.ico` 约定位置；Next.js 自动为所有页面注入 `rel="icon"` 和 `sizes="any"`。
 
 不使用完整鹿身 SVG，因为它在 16px 标签栏中会丢失轮廓；不制作 `DF` 字母或新的鹿头符号，因为这会引入另一套品牌图形；不在 Header 中增加 Logo，本次只修复标签页缺图标的问题。
 
 ## 实现边界
 
-- 新增一个根级 App Icon 路由，静态输出 32×32 PNG。
+- 新增一个根级 `favicon.ico` 元数据文件，原样保留官方 32×32 ICO 内容。
 - 图像内容来自本地 DeerFlow 官方仓库，不依赖运行时网络请求。
 - 不修改章节组件、主题切换、页面标题或正文布局。
 - 保持现有 GitHub Pages 静态导出流程。
@@ -20,6 +20,6 @@
 ## 验证
 
 - 浏览器页面 `<head>` 中存在根级图标链接。
-- 图标请求返回成功，内容类型为 `image/png`，内容具有有效 PNG 文件签名。
+- 图标请求返回成功，内容具有有效 ICO 文件签名。
 - 运行格式检查、类型检查、单元测试、完整浏览器测试和生产构建。
 - 发布后从正式网址再次请求图标并确认标签页不再使用默认地球图标。
