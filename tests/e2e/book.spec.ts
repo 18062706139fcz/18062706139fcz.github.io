@@ -183,7 +183,7 @@ test.describe("standalone DeerFlow Book", () => {
       heading: getComputedStyle(node.querySelector("h2")!).fontFamily,
       paragraph: getComputedStyle(node.querySelector(":scope > p")!).fontFamily,
     }));
-    expect(typography.heading).toMatch(/Songti|Noto Serif|Georgia/);
+    expect(typography.heading).toMatch(/PingFang|Microsoft YaHei|Noto Sans|system-ui|Segoe UI/);
     expect(typography.paragraph).not.toMatch(/^"?Songti SC/);
 
     const dimensions = await page.evaluate(() => ({
@@ -191,6 +191,45 @@ test.describe("standalone DeerFlow Book", () => {
       scrollWidth: document.documentElement.scrollWidth,
     }));
     expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+  });
+
+  test("uses readable mixed-language typography", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("deerflow-book-theme", "dark");
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/chapter/02");
+
+    const metrics = await page.locator("#normalize-and-register").evaluate((section) => {
+      const paragraph = section.querySelector(":scope > p:nth-of-type(2)")!;
+      const inlineCode = paragraph.querySelector("code.book-inline-code")!;
+      const heading = section.querySelector("h2")!;
+      const paragraphStyle = getComputedStyle(paragraph);
+      const codeStyle = getComputedStyle(inlineCode);
+      const headingStyle = getComputedStyle(heading);
+
+      return {
+        codeBorder: codeStyle.borderTopWidth,
+        codeFont: codeStyle.fontFamily,
+        codeFontSize: Number.parseFloat(codeStyle.fontSize),
+        codeLineHeight: Number.parseFloat(codeStyle.lineHeight),
+        headingFont: headingStyle.fontFamily,
+        paragraphFontSize: Number.parseFloat(paragraphStyle.fontSize),
+        paragraphLineHeight: Number.parseFloat(paragraphStyle.lineHeight),
+      };
+    });
+
+    expect(metrics.paragraphLineHeight / metrics.paragraphFontSize).toBeGreaterThanOrEqual(1.7);
+    expect(metrics.paragraphLineHeight / metrics.paragraphFontSize).toBeLessThanOrEqual(1.82);
+    expect(metrics.headingFont).toMatch(
+      /PingFang|Microsoft YaHei|Noto Sans|Source Han Sans|system-ui|Segoe UI/,
+    );
+    expect(metrics.codeFont).toMatch(/SFMono|JetBrains Mono|Consolas|Liberation Mono|Menlo/);
+    expect(metrics.codeFontSize / metrics.paragraphFontSize).toBeGreaterThanOrEqual(0.86);
+    expect(metrics.codeFontSize / metrics.paragraphFontSize).toBeLessThanOrEqual(0.9);
+    expect(metrics.codeBorder).toBe("0px");
+    expect(metrics.codeLineHeight / metrics.codeFontSize).toBeGreaterThanOrEqual(1.7);
+    expect(metrics.codeLineHeight).toBeLessThanOrEqual(metrics.paragraphLineHeight);
   });
 
   test("renders an accessible four-step concept diagram", async ({ page }) => {

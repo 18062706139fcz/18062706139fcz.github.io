@@ -47,10 +47,12 @@ html[data-book-theme="light"] .book-cover-map {
 
 .deer-book {
   --book-sans:
-    Inter, "PingFang SC", "Microsoft YaHei", ui-sans-serif, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC",
+    "Source Han Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   --book-serif: "Songti SC", "Noto Serif SC", Georgia, serif;
-  --book-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  --book-mono:
+    "SFMono-Regular", "JetBrains Mono", "Cascadia Code", Consolas, "Liberation Mono", Menlo,
+    monospace;
   --book-bg: #0c100e;
   --book-panel: #111714;
   --book-ink: #f0f3eb;
@@ -70,7 +72,10 @@ html[data-book-theme="light"] .book-cover-map {
   color: var(--book-ink);
   font-family: var(--book-sans);
   font-size: 16px;
+  font-synthesis: none;
   line-height: 1.65;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
 .book-route-transition {
@@ -981,17 +986,18 @@ html[data-book-theme="light"] .book-cover-map {
 
 .book-article > section h2 {
   margin: 9px 0 30px;
-  font-family: var(--book-serif);
-  font-size: 31px;
-  font-weight: 500;
-  line-height: 1.35;
+  font-family: var(--book-sans);
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
 }
 
 .book-article > section p,
 .book-article > section li {
   color: #cdd3cc;
   font-size: 17px;
-  line-height: 1.95;
+  line-height: 1.78;
 }
 
 .book-article > section p {
@@ -1012,23 +1018,23 @@ html[data-book-theme="light"] .book-cover-map {
 }
 
 .book-inline-code {
-  padding: 0.1em 0.36em;
-  border: 1px solid color-mix(in srgb, #8196ff 22%, transparent);
-  border-radius: 4px;
-  background: rgba(125, 146, 255, 0.13);
-  color: #b9c5ff;
+  padding: 0.02em 0.24em;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--book-ink) 7%, transparent);
+  color: color-mix(in srgb, var(--book-ink) 88%, var(--book-accent) 12%);
   box-decoration-break: clone;
   font-family: var(--book-mono);
-  font-size: 0.84em;
-  font-weight: 520;
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: inherit;
   overflow-wrap: anywhere;
   -webkit-box-decoration-break: clone;
 }
 
 html[data-book-theme="light"] .book-inline-code {
-  border-color: rgba(83, 105, 201, 0.16);
-  background: rgba(83, 105, 201, 0.09);
-  color: #4055aa;
+  background: color-mix(in srgb, var(--book-ink) 6%, transparent);
+  color: color-mix(in srgb, var(--book-ink) 88%, var(--book-accent) 12%);
 }
 
 .book-article > section ul {
@@ -2102,6 +2108,12 @@ html.no-js .book-code .shiki span {
 }
 
 @media (max-width: 560px) {
+  .book-article > section p,
+  .book-article > section li {
+    font-size: 16.5px;
+    line-height: 1.76;
+  }
+
   .book-source-guide {
     padding: 17px 15px 15px;
   }
