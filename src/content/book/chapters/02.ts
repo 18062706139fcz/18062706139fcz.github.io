@@ -29,12 +29,12 @@ const chapter: BookChapter = {
       sourceUrl:
         "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/app/gateway/routers/thread_runs.py",
       code: `bridge = get_stream_bridge(request)
-    run_mgr = get_run_manager(request)
-    record = await start_run(body, thread_id, request)
+run_mgr = get_run_manager(request)
+record = await start_run(body, thread_id, request)
 
-    return StreamingResponse(
-        sse_consumer(bridge, record, request, run_mgr),
-        media_type="text/event-stream",`,
+return StreamingResponse(
+    sse_consumer(bridge, record, request, run_mgr),
+    media_type="text/event-stream",`,
     },
     {
       id: "02-create-run",
