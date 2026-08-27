@@ -1,0 +1,130 @@
+# Page Transition Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Add a restrained route-enter transition to every DeerFlow Book page without changing navigation semantics or accessibility.
+
+**Architecture:** A root App Router template provides a DOM boundary that remounts on navigation. CSS attached to that boundary animates opacity, vertical position, and a decorative progress sweep; the existing reduced-motion media query disables it.
+
+**Tech Stack:** Next.js 16 App Router, React 19, CSS animations, Playwright.
+
+---
+
+### Task 1: Add a tested route transition boundary
+
+**Files:**
+
+- Create: `src/app/template.tsx`
+- Modify: `src/app/globals.css`
+- Modify: `tests/e2e/book.spec.ts`
+
+- [ ] **Step 1: Write the failing route-navigation test**
+
+Add a Playwright test that opens chapter 02, follows the next-chapter link, verifies chapter 03, and checks the new `.book-route-transition` boundary has a non-`none` animation name and a duration between 200ms and 400ms.
+
+```ts
+test("animates route changes without delaying chapter navigation", async ({ page }) => {
+  await page.goto("/chapter/02");
+  await page.getByRole("link", { name: /下一章.*03/ }).click();
+  await expect(page).toHaveURL(/\/chapter\/03\/?$/);
+  await expect(page.getByRole("heading", { name: "上下文怎样长大" })).toBeVisible();
+
+  const animation = await page.locator(".book-route-transition").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { duration: Number.parseFloat(style.animationDuration) * 1000, name: style.animationName };
+  });
+  expect(animation.name).not.toBe("none");
+  expect(animation.duration).toBeGreaterThanOrEqual(200);
+  expect(animation.duration).toBeLessThanOrEqual(400);
+});
+```
+
+- [ ] **Step 2: Run the focused test and confirm RED**
+
+Run: `pnpm playwright test tests/e2e/book.spec.ts --grep "animates route changes"`
+
+Expected: FAIL because `.book-route-transition` does not exist.
+
+- [ ] **Step 3: Add the template boundary**
+
+Create `src/app/template.tsx`:
+
+```tsx
+export default function BookTemplate({ children }: { children: React.ReactNode }) {
+  return <div className="book-route-transition">{children}</div>;
+}
+```
+
+- [ ] **Step 4: Add the restrained transition CSS**
+
+Add keyframes and styles to `src/app/globals.css`:
+
+```css
+.book-route-transition {
+  position: relative;
+  min-height: 100vh;
+  animation: book-route-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.book-route-transition::before {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--book-accent);
+  content: "";
+  pointer-events: none;
+  transform-origin: left;
+  animation: book-route-sweep 320ms ease-out both;
+}
+
+@keyframes book-route-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes book-route-sweep {
+  0% { opacity: 0; transform: scaleX(0); }
+  35% { opacity: 0.9; }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+```
+
+Extend the existing reduced-motion rule with `animation-duration: 0.01ms !important` for the transition boundary and its pseudo-element.
+
+- [ ] **Step 5: Run the focused test and confirm GREEN**
+
+Run: `pnpm playwright test tests/e2e/book.spec.ts --grep "animates route changes"`
+
+Expected: PASS.
+
+- [ ] **Step 6: Add and verify the reduced-motion test**
+
+Create a Playwright context with `reducedMotion: "reduce"`, open a chapter, and assert both transition animations have durations no greater than 1ms.
+
+Run: `pnpm playwright test tests/e2e/book.spec.ts --grep "reduced motion"`
+
+Expected: PASS after the CSS reduced-motion override exists.
+
+- [ ] **Step 7: Run full verification**
+
+Run:
+
+```bash
+pnpm format
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+```
+
+Expected: every command exits 0; all routes remain statically generated.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/app/template.tsx src/app/globals.css tests/e2e/book.spec.ts
+git commit -m "feat: animate book page transitions"
+```
