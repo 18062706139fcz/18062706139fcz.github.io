@@ -1,16 +1,21 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const commit = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
 const source = `https://github.com/bytedance/deer-flow/blob/${commit}/backend/packages/harness/deerflow`;
 
 const chapter: BookChapter = {
   slug: "06",
-  title: "Memory 怎样让 DeerFlow 记住真正重要的事",
+  title: "第二次执行时，Memory 记得什么",
   subtitle: "聊天记录、Checkpoint、摘要和长期记忆不是一回事",
-  dek: "这次 sales-review.md 做完以后，下一条新 Thread 还应该记得哪些信息？DeerFlow 的 Memory 不是把全部聊天永久塞回模型，而是把‘值得跨线程保留的内容’交给可替换后端，再在未来运行中有边界地召回。OpenViking 已经可以接入，但它与 DeerMem、OpenViking MCP 的职责并不相同。",
+  dek: "第一次命令完成 sales-review.md 后，我们换一个新 Thread 再问同类问题：哪些用户偏好和长期事实应该自动回来？DeerFlow 会在运行前召回、运行后捕获，但不会把全部聊天永久塞给模型。这里也讲清 DeerMem、OpenViking 后端与 OpenViking MCP 的边界。",
   englishTitle: "Memory Beyond Chat History",
   englishSummary:
     "DeerFlow separates transcript, checkpointed task state, context summaries, and long-term memory. Recall enters through DynamicContextMiddleware; post-agent capture enters through MemoryMiddleware; pre-compaction capture uses add_nowait. DeerMem is the default backend, while OpenViking is an optional middleware-mode remote backend with a distinct MCP integration surface.",
+  commandTrace: teachingCommandTrace(
+    "第二次再运行命令：哪些事实可以跨 Thread 被重新想起",
+    "DynamicContextMiddleware recall ↔ MemoryMiddleware capture ↔ memory backend",
+  ),
   diagram: {
     title: "长期记忆有三条路径和一个边界",
     caption:
@@ -152,7 +157,8 @@ def from_config(
       title: "先拆掉误区：保存了，不等于下次模型会想起来",
       eyebrow: "四个盒子",
       paragraphs: [
-        "这条 Thread 中，用户上传 sales-notes.pdf，Agent 搜索资料并写出 sales-review.md。聊天历史保存了双方说过什么；ThreadState 和 checkpoint 保存当前任务走到哪、有哪些 ToolMessage 和 Artifact；摘要把较旧消息压成适合当前窗口的短表示；长期 Memory 只保存未来线程仍值得知道的稳定信息。",
+        "第一条教学命令已经在 sales-review Thread 中写出 sales-review.md。几天后，用户换成 --thread next-quarter，再运行类似命令，只补一句‘还是按我习惯的格式写’。如果 DeerFlow 能带回‘先结论、再证据、最后行动项’这条稳定偏好，这才是长期 Memory 发挥作用；原报告写到哪一步，则仍属于旧 Thread 的 checkpoint。",
+        "因此先把四个盒子分开。聊天历史保存双方说过什么；ThreadState 和 checkpoint 保存当前任务走到哪、有哪些 ToolMessage 和 Artifact；摘要把较旧消息压成适合当前窗口的短表示；长期 Memory 只保存未来线程仍值得知道的稳定信息。",
         "这四者经常被一句‘系统有记忆’混在一起。最直接的区分方法是问保存对象和使用时间：历史面向回看，checkpoint 面向恢复当前图，摘要面向让同一 Thread 继续推理，长期记忆面向未来 Thread 减少重复解释。",
         "例如‘本次报告还缺渠道数据’是当前任务状态，适合 todo 或 checkpoint；‘用户偏好报告先给结论、再给证据’可能跨任务稳定，适合长期记忆；sales-notes.pdf 的完整内容属于文件与当前上下文，不应该因为出现过一次就永久注入所有对话。",
         "保存也不等于模型可见。数据库里存在一条历史消息，如果当前 Context builder 没把它放进 provider 请求，模型仍然看不到；OpenViking 服务器里存在一段记忆，如果召回失败或 injection_enabled 关闭，本轮同样不会出现。Memory 要同时解释写入与读取，不能只看存储文件。",

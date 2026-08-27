@@ -25,6 +25,26 @@ function chapterCopy(slug: string) {
 }
 
 describe("standalone DeerFlow Book content", () => {
+  test("uses one honest teaching command as the spine of all ten chapters", () => {
+    const expectedCommand =
+      'deerflow --thread sales-review --mode ultra --file sales-notes.pdf "分析销售下滑并生成 sales-review.md"';
+
+    for (const chapter of chapters) {
+      expect(chapter.commandTrace.command).toBe(expectedCommand);
+      expect(chapter.commandTrace.focus.trim()).not.toBe("");
+      expect(chapter.commandTrace.landing.trim()).not.toBe("");
+      expect(chapter.commandTrace.disclaimer).toContain("教学缩写");
+      expect(chapter.commandTrace.disclaimer).toContain("CLI");
+    }
+
+    expect(new Set(chapters.map((chapter) => chapter.commandTrace.focus)).size).toBe(10);
+    expect(chapterCopy("01")).toContain("thread.submit");
+    expect(chapterCopy("01")).toContain("/runs/stream");
+    expect(chapterCopy("01")).toContain("start_run");
+    expect(chapterCopy("01")).toContain("run_agent");
+    expect(chapterCopy("01")).toContain("agent.astream");
+  });
+
   test("contains ten complete ordered chapters", () => {
     expect(chapters.map((chapter) => chapter.slug)).toEqual([
       "01",

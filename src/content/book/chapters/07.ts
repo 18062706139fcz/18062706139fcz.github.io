@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "07",
-  title: "Tool、Skill 和 MCP 到底有什么区别",
-  subtitle: "动作、方法与外部能力协议，不该混成一个名词",
-  dek: "为了读 sales-notes.pdf、调研公开资料并写出 /mnt/user-data/outputs/sales-review.md，Agent 既需要原子动作，也需要一套复盘方法，还可能连接远端搜索服务。Tool、Skill 与 MCP 都在扩展能力，但它们进入系统的路径和信任边界完全不同。",
+  title: "命令里的“读、查、写”从哪里来",
+  subtitle: "Tool、Skill 和 MCP 分别提供动作、方法与外部连接",
+  dek: "目标里没有写具体函数，却要求 Agent 读取 sales-notes.pdf、调研公开资料并写出 sales-review.md。Tool 负责一次可执行动作，Skill 提供完成一类任务的方法，MCP 把外部服务接成能力。这里用同三个动词辨清它们的职责和信任边界。",
   englishTitle: "Tools and Skills",
   englishSummary:
     "Tools are executable contracts; skills are task-specific operating instructions. DeerFlow loads a small stable tool surface, discovers deferred capabilities on demand, parses SKILL.md metadata, filters tools through skill policy, and keeps execution results inside explicit security and context budgets.",
+  commandTrace: teachingCommandTrace(
+    "命令要求‘读、查、写’：这些动词分别从哪里获得执行能力",
+    "Skill guidance + Tool schema + optional MCP server → bound model tools",
+  ),
   diagram: {
     title: "三种能力扩展，各回答一个问题",
     caption:

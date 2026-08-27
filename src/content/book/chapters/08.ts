@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "08",
-  title: "什么时候该交给 Sub-agent",
-  subtitle: "隔离的是对话，继承的是工作边界",
-  dek: "为了完成 sales-review.md，Lead Agent 可以把市场、产品和渠道原因分别交给 Sub-agent 调查。子 Agent 不是第二个完整 DeerFlow，也不是复制父对话的分身；它获得一段自洽任务、受限工具和共享文件边界，在独立循环里工作后只把结果交回父 Agent。",
+  title: "这条命令何时拆给 Sub-agent",
+  subtitle: "--mode ultra 允许委派，但不会凭空复制另一个 DeerFlow",
+  dek: "当销售复盘可以拆成市场、产品和渠道三项调查时，Lead Agent 才考虑调用 task 工具。子 Agent 获得一段自洽任务、受限工具和共享文件边界，在独立循环里工作后只返回压缩结果。这里重点看‘拆什么、共享什么、收回什么’。",
   englishTitle: "Sub-agents",
   englishSummary:
     "A DeerFlow sub-agent is a bounded agent runtime with its own prompt, tools, skills, turn budget, cancellation state and token accounting. The task tool selects a registered configuration, narrows the assignment, shares only necessary sandbox and thread data, and returns a compact result to the lead agent.",
+  commandTrace: teachingCommandTrace(
+    "--mode ultra：复杂目标何时被拆给 Sub-agent 并收回结果",
+    "subagent_enabled → task tool → executor → compact result",
+  ),
   diagram: {
     title: "一次受限委派的四个边界",
     caption:

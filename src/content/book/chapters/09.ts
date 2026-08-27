@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "09",
-  title: "报告文件怎样真正走到用户面前",
+  title: "--file 怎样进入，报告怎样出来",
   subtitle: "写入磁盘不等于已经交付 Artifact",
-  dek: "Lead Agent 已把结果写成 /mnt/user-data/outputs/sales-review.md，但页面可能仍然没有下载入口。要解释这一步，必须分清 uploads、workspace、outputs 三类目录，虚拟路径与真实路径，以及 present_files 怎样把磁盘事实写进 ThreadState.artifacts。",
+  dek: "教学命令把 sales-notes.pdf 写成 --file，把 sales-review.md 写进目标；真实运行要经过 uploads、workspace、outputs 与虚拟路径映射。报告落盘后还必须通过 present_files 登记进 ThreadState.artifacts，页面才获得可信下载入口。",
   englishTitle: "The Sandbox",
   englishSummary:
     "The sandbox is DeerFlow's execution boundary for files and commands. A provider maps each thread to an isolated environment, middleware acquires and propagates its stable identifier, tools operate on virtual paths, and security checks prevent path traversal and sensitive-host access from becoming prompt-level concerns.",
+  commandTrace: teachingCommandTrace(
+    "--file 和 sales-review.md：输入文件如何进入、输出文件如何交付",
+    "uploads → sandbox workspace → outputs → present_files → Artifact",
+  ),
   diagram: {
     title: "一个文件从上传到交付的四段路",
     caption: "Sandbox 管文件操作和路径边界，present_files 管交付登记，前端只消费已登记 Artifact。",

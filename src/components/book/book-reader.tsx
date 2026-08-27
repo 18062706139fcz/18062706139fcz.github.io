@@ -11,6 +11,7 @@ import { BookConceptDiagram } from "./book-concept-diagram";
 import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
 import { CodeExcerpt } from "./code-excerpt";
+import { CommandTrace } from "./command-trace";
 import { SystemMap } from "./system-map";
 
 type Theme = "dark" | "light";
@@ -202,6 +203,7 @@ function ChineseHero({ chapter }: { chapter: BookChapter }) {
       <h1>{chapter.title}</h1>
       <h2>{chapter.subtitle}</h2>
       <p className="book-chapter-dek">{chapter.dek}</p>
+      <CommandTrace trace={chapter.commandTrace} />
       <BookConceptDiagram diagram={chapter.diagram} />
     </header>
   );

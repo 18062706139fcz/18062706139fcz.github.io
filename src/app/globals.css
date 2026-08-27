@@ -21,6 +21,9 @@ html[data-book-theme="light"] .deer-book {
   --book-code-line: rgba(35, 41, 35, 0.16);
   --book-code-comment: #62665f;
   --book-code-tool: rgba(255, 255, 255, 0.32);
+  --book-code-function: #5d45a1;
+  --book-code-number: #9a4e16;
+  --book-code-string: #2f7040;
 }
 
 html[data-book-theme="light"] .book-reader-bar {
@@ -50,6 +53,9 @@ html[data-book-theme="light"] .book-cover-map {
   --book-code-line: rgba(232, 232, 236, 0.13);
   --book-code-comment: #858791;
   --book-code-tool: rgba(255, 255, 255, 0.045);
+  --book-code-function: #c9a8ff;
+  --book-code-number: #efb66d;
+  --book-code-string: #9bd27e;
   min-height: 100vh;
   background: var(--book-bg);
   color: var(--book-ink);
@@ -321,6 +327,21 @@ html[data-book-theme="light"] .book-cover-map {
   font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
   font-size: clamp(18px, 2vw, 24px);
   line-height: 1.75;
+}
+
+.book-cover-command {
+  display: block;
+  max-width: 680px;
+  margin-top: 28px;
+  padding: 13px 15px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--book-line);
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--book-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  white-space: normal;
 }
 
 .book-cover-cta {
@@ -689,6 +710,122 @@ html[data-book-theme="light"] .book-cover-map {
   color: #c8d0c7;
   font-size: 19px;
   line-height: 1.85;
+}
+
+.book-command-trace {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--book-code-line);
+  border-radius: 16px;
+  background: var(--book-code-bg);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.12);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.book-command-bar {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--book-code-line);
+  color: var(--book-code-comment);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.book-command-lights {
+  display: flex;
+  gap: 5px;
+}
+
+.book-command-lights i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--book-line);
+}
+
+.book-command-lights i:first-child {
+  background: #e57664;
+}
+
+.book-command-lights i:nth-child(2) {
+  background: #d8ad58;
+}
+
+.book-command-lights i:last-child {
+  background: var(--book-accent);
+}
+
+.book-command-line {
+  display: block;
+  padding: 22px 20px;
+  overflow-wrap: anywhere;
+  color: var(--book-code-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: normal;
+}
+
+.book-command-line .is-prompt,
+.book-command-line .is-option {
+  color: var(--book-accent);
+}
+
+.book-command-line .is-binary {
+  color: var(--book-code-function);
+  font-weight: 700;
+}
+
+.book-command-line .is-value {
+  color: var(--book-code-number);
+}
+
+.book-command-line .is-string {
+  color: var(--book-code-string);
+}
+
+.book-command-trace dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  border-top: 1px solid var(--book-code-line);
+}
+
+.book-command-trace dl > div {
+  min-width: 0;
+  padding: 14px 18px;
+}
+
+.book-command-trace dl > div + div {
+  border-left: 1px solid var(--book-code-line);
+}
+
+.book-command-trace dt {
+  margin-bottom: 5px;
+  color: var(--book-accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.book-command-trace dd {
+  margin: 0;
+  color: var(--book-ink);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.book-command-trace > p {
+  margin: 0;
+  padding: 10px 18px;
+  border-top: 1px solid var(--book-code-line);
+  color: var(--book-code-comment);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .book-concept-diagram {
@@ -1214,6 +1351,20 @@ html[data-book-theme="light"] .book-article li > code {
 }
 
 @media (max-width: 560px) {
+  .book-command-trace dl {
+    grid-template-columns: 1fr;
+  }
+
+  .book-command-trace dl > div + div {
+    border-top: 1px solid var(--book-code-line);
+    border-left: 0;
+  }
+
+  .book-command-line {
+    padding: 18px 16px;
+    font-size: 11px;
+  }
+
   .book-concept-diagram {
     margin-top: 36px;
     padding: 17px;

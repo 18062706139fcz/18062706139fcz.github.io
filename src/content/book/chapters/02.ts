@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "02",
-  title: "一条消息如何变成一次 Run",
-  subtitle: "点击发送以后，先登记工作，再启动 Agent",
-  dek: "sales-notes.pdf 已经上传，用户要求生成 /mnt/user-data/outputs/sales-review.md。现在不跳着讲组件：我们从前端 thread.submit 开始，按真实顺序走到 RunRecord、进程内 task、run_agent 和 SSE，看看“一次请求”究竟在哪里变成“一项工作”。",
+  title: "这条命令如何变成一次 Run",
+  subtitle: "按下回车以后，先登记工作，再启动 Agent",
+  dek: "教学命令里的参数不会直接喂给模型。真实入口会把目标、附件和运行选择装进 thread.submit，再经过 /runs/stream、RunCreateRequest 与 start_run。这里按时间顺序看一次输入怎样获得 run_id，变成可等待、可停止、可观察的一项工作。",
   englishTitle: "The Life of a Task",
   englishSummary:
     "A request becomes a managed Run before it becomes model work. This chapter follows the path through the Gateway, run ownership, LangGraph execution, event storage and SSE delivery, showing why streamed completion and durable completion are related but distinct signals.",
+  commandTrace: teachingCommandTrace(
+    "按下回车：整条命令怎样先变成一个可管理的 Run",
+    "thread.submit → RunCreateRequest → start_run → RunRecord",
+  ),
   diagram: {
     title: "发送按钮后的五段接力",
     caption: "HTTP 请求只负责把工作交进来；Run、后台 task 与事件连接各有自己的生命周期。",

@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "05",
-  title: "模型每一轮究竟看见了什么",
-  subtitle: "Thread 历史不等于发给模型的上下文",
-  dek: "Lead Agent 已读完 sales-notes.pdf，正准备调研并写入 /mnt/user-data/outputs/sales-review.md。此刻模型看到的不是数据库聊天记录原样回放，而是静态提示、消息、日期与记忆提醒、上传文件信息、工具 schema 和摘要共同构造的一次运行输入。",
+  title: "执行命令时，模型究竟看见什么",
+  subtitle: "--thread、--file 和聊天历史不会原样塞进模型",
+  dek: "同一条教学命令里有 Thread、附件、模式和目标，但模型收到的不是命令字符串。DeerFlow 会把稳定提示、运行消息、日期与记忆、上传文件说明、工具 schema 和摘要拼成本轮 Context。这里追踪每块信息从哪里来、能活多久。",
   englishTitle: "Context Engineering",
   englishSummary:
     "DeerFlow treats context as a constructed runtime input rather than a raw transcript. DynamicContextMiddleware injects memory and the date at the agent boundary, while separate mechanisms bind tools and skills, budget tool output, summarize history, and queue durable memory updates.",
+  commandTrace: teachingCommandTrace(
+    "--thread、--file 和目标文本：这一轮模型实际能看到哪些内容",
+    "ThreadState + uploads + memory + tool schemas → model request",
+  ),
   diagram: {
     title: "同一轮模型请求的六个来源",
     caption: "信息从不同路径进入、拥有不同寿命；调试时必须追到最终 provider 请求。",

@@ -1,16 +1,21 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "01",
-  title: "为什么一个聊天模型还不够",
-  subtitle: "先从一份真的要交付的销售复盘开始",
-  dek: "用户上传 sales-notes.pdf，要求补充公开资料、分析销售下滑原因，并交付 /mnt/user-data/outputs/sales-review.md。模型会写字，不等于系统能把这件事持续、可观察地做完；DeerFlow 的价值，正是模型周围那套执行边界。",
+  title: "一条命令如何启动 DeerFlow",
+  subtitle: "先把复杂系统压成一个看得懂的输入",
+  dek: "先把 DeerFlow 想成执行一条命令：选定 Thread 和模式，带上一份文件，再说清最终目标。随后我们再把这条命令逐层还原成真实的 Web/API、Run、Agent 循环、Middleware、Memory、Sandbox 与事件流。",
   englishTitle: "What DeerFlow Is",
   englishSummary:
     "DeerFlow is an open-source super-agent harness rather than a fixed research workflow. This chapter maps the product surface to the runtime underneath it: a lead agent, middleware, tools and skills, sub-agents, a sandbox, persistence, and streaming delivery.",
+  commandTrace: teachingCommandTrace(
+    "整条命令：为什么一句目标还需要一套 Harness",
+    "教学命令 → thread.submit → POST /runs/stream → start_run → run_agent → agent.astream",
+  ),
   diagram: {
-    title: "从一句要求到一份可下载报告",
-    caption: "模型只负责判断下一步；四层 Harness 负责接住请求、执行动作、保存状态并交付文件。",
+    title: "从一条教学命令到一份可下载报告",
+    caption: "命令只是输入的可读缩写；真实 Harness 负责接住请求、执行动作、保存状态并交付文件。",
     kind: "layers",
     steps: [
       { label: "入口", detail: "保存附件、消息与 Thread" },
@@ -19,7 +24,7 @@ const chapter: BookChapter = {
       { label: "交付", detail: "Sandbox 写文件，Artifact 暴露结果" },
     ],
   },
-  map: ["sales-notes.pdf", "Thread + Run", "模型 + 工具", "sales-review.md"],
+  map: ["教学命令", "Thread + Run", "模型 + 工具", "sales-review.md"],
   englishMap: ["User goal", "Lead agent", "Extensible capabilities", "Durable output"],
   snippets: [
     {
@@ -106,13 +111,14 @@ class RunContext:
   sections: [
     {
       id: "the-scene",
-      title: "现场：一句话背后其实有十几件事",
+      title: "现场：先把整个系统压成一条命令",
       eyebrow: "现场",
       paragraphs: [
-        "我们先固定一个贯穿全书的教学任务。用户把内部访谈整理成 sales-notes.pdf，发给 DeerFlow：请结合公开资料，找出本季度销售下滑的主要原因，给出证据与行动建议，最后生成 /mnt/user-data/outputs/sales-review.md。这个文件名是为了讲解而设，不是仓库自带的示例数据。",
-        "如果只看最后一句，任务像是“让大模型写一篇报告”。但真正执行时，系统要先保存上传文件，记住这次对话属于哪个用户和线程，允许模型读取资料、搜索外部信息、反复修订，再把报告写到允许交付的目录。页面还要持续显示进展，用户点停止时也不能装作没看见。",
+        '为了先获得一张完整地图，我们把贯穿全书的任务写成：deerflow --thread sales-review --mode ultra --file sales-notes.pdf "分析销售下滑并生成 sales-review.md"。读它不需要懂 Agent：在 sales-review 这项工作里，用 ultra 模式，带上 sales-notes.pdf，完成引号里的目标。',
+        "这是一条教学缩写，不是 DeerFlow 仓库已经发布、可以直接复制执行的 CLI。真实产品里，用户通常在网页输入框选择模式、上传文件并发送消息；嵌入式应用也可以调用 DeerFlowClient。缩写的价值只是把分散在 UI 和请求体里的选择压回同一行，方便我们逐字追踪。",
+        "它对应的真实主链是：thread.submit → POST /runs/stream → start_run → run_agent → agent.astream。前端先把文字、附件和 context 交给 Gateway；Gateway 创建 Run；worker 再执行 Agent 图。第 2 章会把这条链拆开，因此这里不要把教学命令误认成底层真的调用了 shell。",
         "先给答案：模型负责判断下一步做什么，DeerFlow 负责让这个判断有地方执行、有状态可接续、有边界可约束、有结果可交付。这套包在模型外面的运行装备叫 Harness。它不是让模型变聪明的魔法，而是把一次容易中断的模型调用变成一项可以被管理的工作。",
-        "所以第一章暂时不背 Gateway、middleware、checkpointer 等类名。只记住四层：入口接住目标，运行层登记工作，Agent 决定下一步，Sandbox 与 Artifact 保存并交付文件。后面每章都会沿同一个任务拆开其中一层，而不是重新换例子。",
+        "所以第一章暂时不背 Gateway、middleware、checkpointer 等类名。只记住这条命令的四部分：--thread 指向工作现场，--mode 选择运行方式，--file 带入材料，引号里的文字说明结果。后面每章都从其中一个部分进入真实源码，而不是重新换例子。",
       ],
       snippetId: "01-sdk-factory",
       note: "最小心智模型：模型给出判断；Harness 把判断变成受管理的行动。",

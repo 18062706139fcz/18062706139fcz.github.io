@@ -2,6 +2,7 @@ import { ArrowRight, Github } from "lucide-react";
 import Link from "next/link";
 
 import { chapters } from "@/content/book/chapters";
+import { teachingCommand } from "@/content/book/teaching-command";
 
 import { SystemMap } from "./system-map";
 import { ThemeToggle } from "./theme-toggle";
@@ -54,9 +55,10 @@ export function BookCover() {
           <p className="book-kicker">AN ANATOMY OF A SUPER AGENT HARNESS</p>
           <h1>读懂 DeerFlow</h1>
           <p className="book-cover-dek">
-            从一次任务的全程出发，沿真实源码读懂 Lead Agent、Middleware、Context、Memory、工具、子
-            Agent、Sandbox 与长时运行。
+            从一条看得懂的教学命令出发，沿真实调用链读懂 Lead
+            Agent、Middleware、Context、Memory、工具、子 Agent、Sandbox 与长时运行。
           </p>
+          <code className="book-cover-command">$ {teachingCommand}</code>
           <div className="book-cover-cta">
             <Link className="book-primary-link" href="/chapter/01">
               开始阅读
@@ -69,15 +71,15 @@ export function BookCover() {
         </div>
 
         <aside className="book-cover-map" aria-label="本书系统地图">
-          <p>这本书要走完的路径</p>
-          <SystemMap items={["请求", "Agent", "执行", "恢复"]} />
+          <p>同一条命令的真实路径</p>
+          <SystemMap items={["命令缩写", "Run", "Agent 循环", "交付与恢复"]} />
         </aside>
       </section>
 
       <section className="book-chapter-index" aria-labelledby="chapter-index-title">
         <div className="book-index-heading">
           <p>CONTENTS</p>
-          <h2 id="chapter-index-title">十章，一条完整控制流</h2>
+          <h2 id="chapter-index-title">十章，拆开同一条命令</h2>
         </div>
         <ol className="book-chapter-list">
           {chapters.map((chapter) => (

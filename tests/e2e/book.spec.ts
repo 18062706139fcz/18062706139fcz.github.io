@@ -1,12 +1,24 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("standalone DeerFlow Book", () => {
+  test("follows one teaching command into the real DeerFlow runtime", async ({ page }) => {
+    await page.goto("/chapter/01");
+
+    const trace = page.getByRole("region", { name: "本章命令追踪" });
+    await expect(trace).toBeVisible();
+    await expect(trace).toContainText("deerflow --thread sales-review --mode ultra");
+    await expect(trace).toContainText("教学缩写，不是 DeerFlow 已发布的 CLI");
+    await expect(page.locator("#chapter-article")).toContainText(
+      "thread.submit → POST /runs/stream → start_run → run_agent → agent.astream",
+    );
+  });
+
   test("renders the cover and all chapter links", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "读懂 DeerFlow" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "十章，一条完整控制流" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "十章，拆开同一条命令" })).toBeVisible();
     await expect(page.locator("[data-book-chapter]")).toHaveCount(10);
-    await expect(page.getByRole("link", { name: /一条消息如何变成一次 Run/ })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: /这条命令如何变成一次 Run/ })).toHaveAttribute(
       "href",
       "/chapter/02/",
     );
@@ -14,14 +26,12 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("puts Middleware and Memory in the main learning path", async ({ page }) => {
     await page.goto("/chapter/04");
-    await expect(
-      page.getByRole("heading", { name: "Middleware 怎样控制 Agent 的每一步" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "--mode ultra 怎样改变每一步" })).toBeVisible();
     await expect(page.getByRole("figure", { name: "一条 Run 穿过四类控制关卡" })).toBeVisible();
 
     await page.goto("/chapter/06");
     await expect(
-      page.getByRole("heading", { name: "Memory 怎样让 DeerFlow 记住真正重要的事" }),
+      page.getByRole("heading", { name: "第二次执行时，Memory 记得什么" }),
     ).toBeVisible();
     await expect(page.getByText("06 / 10", { exact: true })).toBeVisible();
     await expect(
@@ -47,8 +57,8 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("renders a complete chapter route", async ({ page }) => {
     await page.goto("/chapter/02");
-    await expect(page.getByRole("heading", { name: "一条消息如何变成一次 Run" })).toBeVisible();
-    await expect(page.getByText("点击发送以后，先登记工作，再启动 Agent")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "这条命令如何变成一次 Run" })).toBeVisible();
+    await expect(page.getByText("按下回车以后，先登记工作，再启动 Agent")).toBeVisible();
 
     const tokenColors = await page
       .locator(".book-code .shiki span[style]")
@@ -118,11 +128,11 @@ test.describe("standalone DeerFlow Book", () => {
       );
       Object.assign(window, { __bookRouteAnimations: animationNames });
     });
-    await page.getByRole("link", { name: /^下一章 · 03 Lead Agent 怎样一步步把事做完$/ }).click();
+    await page.getByRole("link", { name: /^下一章 · 03 引号里的目标如何一步步做完$/ }).click();
 
     await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "Lead Agent 怎样一步步把事做完", exact: true }),
+      page.getByRole("heading", { name: "引号里的目标如何一步步做完", exact: true }),
     ).toBeVisible();
     await expect
       .poll(() =>
@@ -138,7 +148,7 @@ test.describe("standalone DeerFlow Book", () => {
   test("keeps fixed reading controls anchored after a route transition", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto("/chapter/02");
-    await page.getByRole("link", { name: /^下一章 · 03 Lead Agent 怎样一步步把事做完$/ }).click();
+    await page.getByRole("link", { name: /^下一章 · 03 引号里的目标如何一步步做完$/ }).click();
     await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
 
     await page.evaluate(() => window.scrollTo(0, 1200));

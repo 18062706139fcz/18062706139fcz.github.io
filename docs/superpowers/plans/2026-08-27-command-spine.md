@@ -13,6 +13,7 @@
 ### Task 1: Lock the narrative contract with failing tests
 
 **Files:**
+
 - Modify: `tests/unit/book-content.test.ts`
 - Modify: `tests/e2e/book.spec.ts`
 
@@ -23,6 +24,7 @@
 ### Task 2: Add and render CommandTrace
 
 **Files:**
+
 - Modify: `src/content/book/types.ts`
 - Create: `src/components/book/command-trace.tsx`
 - Modify: `src/components/book/book-reader.tsx`
@@ -36,6 +38,7 @@
 ### Task 3: Rebase all ten chapters on the command
 
 **Files:**
+
 - Modify: `src/content/book/chapters/01.ts`
 - Modify: `src/content/book/chapters/02.ts`
 - Modify: `src/content/book/chapters/03.ts`
@@ -57,6 +60,7 @@
 ### Task 4: Verify interaction and source fidelity
 
 **Files:**
+
 - Modify only if verification exposes an issue.
 
 - [ ] Run `DEERFLOW_SOURCE_ROOT=/tmp/deerflow-current.RUsn7y pnpm test` and expect all unit/source tests to pass.

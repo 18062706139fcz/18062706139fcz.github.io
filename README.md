@@ -1,6 +1,6 @@
 # DeerFlow Book
 
-一本独立于 DeerFlow 主仓库的交互式源码读物。它从一次任务的全程出发，用 10 章梳理 Lead Agent、Middleware、Context、Memory、工具与 Skills、子 Agent、Sandbox 和长时运行等核心机制。
+一本独立于 DeerFlow 主仓库的交互式源码读物。它把一次任务压成一条易读的教学命令，再用 10 章沿真实调用链梳理 Lead Agent、Middleware、Context、Memory、工具与 Skills、子 Agent、Sandbox 和长时运行等核心机制。教学命令不是 DeerFlow 已发布的 CLI。
 
 ## 本地运行
 
@@ -25,6 +25,7 @@ pnpm build
 ## 内容与设计
 
 - 10 个中文完整章节，并提供对应英文概要
+- 同一条教学命令贯穿十章，每章标出本章焦点与真实源码落点
 - Middleware 与 Memory/OpenViking 各自拥有独立重点章节
 - 桌面端目录、正文、固定源码卡片三栏阅读
 - 移动端抽屉目录和内联代码卡片

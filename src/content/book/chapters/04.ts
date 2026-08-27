@@ -1,16 +1,21 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const commit = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
 const source = `https://github.com/bytedance/deer-flow/blob/${commit}/backend/packages/harness/deerflow`;
 
 const chapter: BookChapter = {
   slug: "04",
-  title: "Middleware 怎样控制 Agent 的每一步",
-  subtitle: "它不是装饰层，而是模型与工具之间的运行规则",
-  dek: "Lead Agent 已决定读取 sales-notes.pdf 并生成 sales-review.md，但这两个动作不会直接从模型飞到操作系统。Middleware 会准备线程现场、塑造模型输入、检查工具调用、记录结果并决定怎样收尾。理解这条控制链，才能解释‘模型明明说要做，为什么系统没有做’。",
+  title: "--mode ultra 怎样改变每一步",
+  subtitle: "Middleware 是模式落地后的运行规则，不是装饰层",
+  dek: "教学命令把复杂选择写成 --mode ultra；真实前端会把它展开成 thinking、plan mode、sub-agent 等 context 开关，后端再据此装配 Middleware。这里沿 Hook 顺序看这些规则怎样准备现场、塑造模型请求、包住工具执行并完成收尾。",
   englishTitle: "Middleware as the Control Plane",
   englishSummary:
     "DeerFlow middleware is an ordered control plane around the agent loop. Runtime builders assemble model wrappers, thread hooks, tool guards, budgets, memory capture, terminal handling, and optional extensions. Registration order is behavior: wrappers nest, while after-model hooks execute in reverse order.",
+  commandTrace: teachingCommandTrace(
+    "--mode ultra：它展开的运行开关怎样改变 Middleware 控制链",
+    "context options → lead_agent.make_lead_agent → ordered middleware hooks",
+  ),
   diagram: {
     title: "一条 Run 穿过四类控制关卡",
     caption:

@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "03",
-  title: "Lead Agent 怎样一步步把事做完",
+  title: "引号里的目标如何一步步做完",
   subtitle: "模型说“读文件”以后，为什么还能继续思考",
-  dek: "为了把 sales-notes.pdf 变成 /mnt/user-data/outputs/sales-review.md，Lead Agent 会反复经历“模型决定—工具执行—结果回到模型”。真正值得理解的不是神奇 Prompt，而是消息怎样变化、中间件怎样介入，以及模型和 Harness 分别拥有什么停止权。",
+  dek: "命令末尾只有一句目标，内部却不是一次性生成答案。Lead Agent 会反复经历“模型决定—工具执行—结果回到模型”，逐步把 sales-notes.pdf 变成 sales-review.md。这里跟踪每轮消息怎样变化，以及循环究竟在什么条件下停止。",
   englishTitle: "The Lead Agent",
   englishSummary:
     "The lead agent is an assembled runtime, not merely a prompt. DeerFlow resolves the model, filters tools, builds an ordered middleware chain, binds ThreadState, and places tracing at the graph root so every model and tool step belongs to one coherent run.",
+  commandTrace: teachingCommandTrace(
+    "引号中的目标：怎样被拆成一连串模型判断与工具动作",
+    "graph_input.messages → model → tool_calls → ToolMessage → model",
+  ),
   diagram: {
     title: "一轮不是一次回答，而是一次状态变化",
     caption: "HumanMessage 进入模型，工具意图被真实执行，ToolMessage 再让模型获得下一次判断依据。",

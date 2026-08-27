@@ -1,13 +1,18 @@
 import type { BookChapter } from "../types";
+import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "10",
-  title: "任务跑十分钟后，系统怎样知道发生了什么",
-  subtitle: "四份事实，分别回答状态、管理、历史与现场",
-  dek: "sales-review.md 生成途中页面重连，数据库仍显示 running，但执行它的 worker 可能正在续租，也可能已经失联。此时不能只相信一张表：Checkpoint、RunRecord、RunEventStore 与 StreamBridge 各自保存不同事实；当前版本已有 Redis 实时流和租约对账，但失联 Run 会被安全结算为 error，并不会自动从 checkpoint 续跑。",
+  title: "命令跑十分钟后，怎样证明它还活着",
+  subtitle: "同一个 run_id 留下状态、管理、历史与现场四份事实",
+  dek: "教学命令看起来像前台等待的一次调用，真实 DeerFlow 已把它登记成独立 Run。页面重连时，Checkpoint、RunRecord、RunEventStore 与 StreamBridge 分别回答‘做到哪、谁在跑、发生过什么、还能重放什么’；任何一份都不能单独证明 worker 仍活着。",
   englishTitle: "Long-running Work",
   englishSummary:
     "DeerFlow separates long-running facts into LangGraph checkpoints, durable RunStore records with worker leases, queryable RunEventStore history, and memory or Redis stream bridges. Redis supports cross-process SSE replay, while expired run leases are atomically reclaimed and finalized as errors rather than silently resumed from checkpoints.",
+  commandTrace: teachingCommandTrace(
+    "命令跑了十分钟：run_id 怎样证明它执行到哪、是否仍活着",
+    "Checkpoint + RunRecord + RunEventStore + StreamBridge",
+  ),
   diagram: {
     title: "同一个 run_id 的四份事实",
     caption:
