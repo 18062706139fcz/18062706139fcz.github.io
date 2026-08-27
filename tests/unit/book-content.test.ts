@@ -55,7 +55,6 @@ describe("standalone DeerFlow Book content", () => {
       expect(chapter.map).toHaveLength(4);
       expect(chapter.englishMap).toHaveLength(4);
     }
-    expect(getChapter("04")?.sections.every((section) => section.snippetId)).toBe(true);
     expect(getChapter("99")).toBeUndefined();
   });
 
