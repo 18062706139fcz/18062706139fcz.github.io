@@ -691,6 +691,148 @@ html[data-book-theme="light"] .book-cover-map {
   line-height: 1.85;
 }
 
+.book-concept-diagram {
+  position: relative;
+  margin: 46px 0 0;
+  padding: 22px;
+  overflow: hidden;
+  border: 1px solid var(--book-line);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 88% 8%, var(--book-accent-soft), transparent 30%),
+    linear-gradient(145deg, color-mix(in srgb, var(--book-panel) 94%, transparent), var(--book-bg));
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.book-concept-diagram::before {
+  position: absolute;
+  top: -55px;
+  right: -35px;
+  width: 150px;
+  height: 150px;
+  border: 1px solid color-mix(in srgb, var(--book-accent) 22%, transparent);
+  border-radius: 50%;
+  content: "";
+}
+
+.book-concept-diagram figcaption {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--book-line);
+}
+
+.book-concept-diagram figcaption > span {
+  grid-column: 1 / -1;
+  color: var(--book-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.book-concept-diagram figcaption > strong {
+  color: var(--book-ink);
+  font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.book-concept-diagram figcaption > p {
+  align-self: end;
+  max-width: 330px;
+  margin: 0;
+  color: var(--book-muted);
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: right;
+}
+
+.book-concept-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-concept-steps > li {
+  position: relative;
+  min-width: 0;
+  min-height: 126px;
+  padding: 15px 14px 13px;
+  border: 1px solid var(--book-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--book-panel) 86%, transparent);
+}
+
+.book-concept-steps > li:not(:last-child)::after {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: -19px;
+  width: 24px;
+  color: var(--book-accent);
+  content: "→";
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.book-concept-index {
+  display: block;
+  margin-bottom: 24px;
+  color: var(--book-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.book-concept-steps strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--book-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.book-concept-steps p {
+  margin: 5px 0 0;
+  color: var(--book-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.book-concept-diagram.is-loop .book-concept-steps::after {
+  position: absolute;
+  right: 8%;
+  bottom: -8px;
+  left: 8%;
+  height: 12px;
+  border-right: 1px solid color-mix(in srgb, var(--book-accent) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--book-accent) 45%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--book-accent) 45%, transparent);
+  border-radius: 0 0 10px 10px;
+  content: "";
+}
+
+.book-concept-diagram.is-layers .book-concept-steps > li:nth-child(2) {
+  transform: translateY(4px);
+}
+
+.book-concept-diagram.is-layers .book-concept-steps > li:nth-child(3) {
+  transform: translateY(8px);
+}
+
+.book-concept-diagram.is-layers .book-concept-steps > li:nth-child(4) {
+  transform: translateY(12px);
+}
+
 .book-article > section {
   padding: 74px 0 10px;
   scroll-margin-top: 96px;
@@ -1054,8 +1196,69 @@ html[data-book-theme="light"] .book-article li > code {
     font-size: 108px;
   }
 
+  .book-concept-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .book-concept-steps > li:nth-child(2)::after {
+    display: none;
+  }
+
+  .book-concept-diagram.is-loop .book-concept-steps::after {
+    display: none;
+  }
+
   .book-pager {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .book-concept-diagram {
+    margin-top: 36px;
+    padding: 17px;
+    border-radius: 16px;
+  }
+
+  .book-concept-diagram figcaption {
+    display: block;
+  }
+
+  .book-concept-diagram figcaption > strong {
+    display: block;
+    margin-top: 4px;
+  }
+
+  .book-concept-diagram figcaption > p {
+    margin-top: 6px;
+    text-align: left;
+  }
+
+  .book-concept-steps {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .book-concept-steps > li {
+    min-height: 0;
+    padding: 13px 14px;
+  }
+
+  .book-concept-steps > li:nth-child(2)::after,
+  .book-concept-steps > li:not(:last-child)::after {
+    top: auto;
+    right: 50%;
+    bottom: -17px;
+    display: block;
+    transform: translateX(50%) rotate(90deg);
+  }
+
+  .book-concept-index {
+    margin-bottom: 11px;
+  }
+
+  .book-concept-diagram.is-layers .book-concept-steps > li:nth-child(n) {
+    transform: none;
   }
 }
 

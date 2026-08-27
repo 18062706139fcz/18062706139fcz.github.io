@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "Context Engineering",
   englishSummary:
     "DeerFlow treats context as a constructed runtime input rather than a raw transcript. Middleware injects dynamic facts, preserves the latest skill instructions during summarization, budgets tool output, and moves durable user facts into long-term memory without confusing memory with the current thread.",
+  diagram: {
+    title: "上下文生命周期",
+    caption: "每轮先构造模型输入，再约束体积；跨过窗口边界的内容被分别送往摘要与长期记忆。",
+    kind: "flow",
+    steps: [
+      { label: "动态上下文", detail: "注入时间、文件、技能与身份" },
+      { label: "输出预算", detail: "限制工具结果进入模型的体积" },
+      { label: "摘要", detail: "压缩旧历史并保留关键指令" },
+      { label: "长期记忆", detail: "跨线程保存稳定且高价值的事实" },
+    ],
+  },
   map: ["Thread messages", "Dynamic context", "Summarization", "Long-term memory"],
   englishMap: ["Thread messages", "Dynamic context", "Summarization", "Long-term memory"],
   snippets: [

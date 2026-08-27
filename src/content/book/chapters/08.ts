@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "Long-running Work",
   englishSummary:
     "DeerFlow makes long-running work durable through three coordinated timelines: LangGraph checkpoints for conversation state, RunStore records for ownership and terminal status, and ordered run events for live delivery and replay. Recovery reconciles these timelines instead of pretending a process never fails.",
+  diagram: {
+    title: "恢复闭环",
+    caption: "事件解释发生过什么，Checkpoint 保存继续所需状态，租约确认谁能推进下一步。",
+    kind: "loop",
+    steps: [
+      { label: "Event", detail: "按序记录可交付的运行事实" },
+      { label: "Checkpoint", detail: "保存 Agent 图的可恢复状态" },
+      { label: "Lease", detail: "验证当前执行者仍拥有运行权" },
+      { label: "Resume", detail: "从一致边界继续或安全结算" },
+    ],
+  },
   map: ["Checkpoint", "Run ownership", "Ordered events", "Reconciliation"],
   englishMap: ["Checkpoint", "Run ownership", "Ordered events", "Reconciliation"],
   snippets: [

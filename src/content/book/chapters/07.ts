@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "The Sandbox",
   englishSummary:
     "The sandbox is DeerFlow's execution boundary for files and commands. A provider maps each thread to an isolated environment, middleware acquires and propagates its stable identifier, tools operate on virtual paths, and security checks prevent path traversal and sensitive-host access from becoming prompt-level concerns.",
+  diagram: {
+    title: "Sandbox 生命周期",
+    caption: "线程获得稳定的隔离环境，工具只面对虚拟路径；执行边界由 Provider 落到真实资源。",
+    kind: "layers",
+    steps: [
+      { label: "Acquire", detail: "按线程获取或复用隔离环境" },
+      { label: "Virtual path", detail: "向模型暴露稳定工作区语义" },
+      { label: "Execute", detail: "校验后运行文件与命令操作" },
+      { label: "Release", detail: "结算状态并回收环境资源" },
+    ],
+  },
   map: ["Thread id", "Sandbox provider", "Virtual workspace", "Files + commands"],
   englishMap: ["Thread id", "Sandbox provider", "Virtual workspace", "Files and commands"],
   snippets: [

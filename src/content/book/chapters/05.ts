@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "Tools and Skills",
   englishSummary:
     "Tools are executable contracts; skills are task-specific operating instructions. DeerFlow loads a small stable tool surface, discovers deferred capabilities on demand, parses SKILL.md metadata, filters tools through skill policy, and keeps execution results inside explicit security and context budgets.",
+  diagram: {
+    title: "能力发现链路",
+    caption: "能力先成为可验证契约，再经过策略与按需发现进入模型，最后返回受控结果。",
+    kind: "layers",
+    steps: [
+      { label: "Tool contract", detail: "名称、参数与可执行动作" },
+      { label: "Policy", detail: "按 Agent、技能与环境过滤" },
+      { label: "Skill / MCP", detail: "按任务发现操作方法与外部能力" },
+      { label: "Result", detail: "把成功或错误变成有限消息" },
+    ],
+  },
   map: ["Skill metadata", "Tool discovery", "Policy filter", "ToolMessage"],
   englishMap: ["Skill metadata", "Tool discovery", "Policy filter", "Tool result"],
   snippets: [

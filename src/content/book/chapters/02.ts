@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "The Life of a Task",
   englishSummary:
     "A request becomes a managed Run before it becomes model work. This chapter follows the path through the Gateway, run ownership, LangGraph execution, event storage and SSE delivery, showing why streamed completion and durable completion are related but distinct signals.",
+  diagram: {
+    title: "一次 Run 的时序",
+    caption: "先建立可管理的运行事实，再让 Agent 工作；实时事件与最终状态并行落地。",
+    kind: "flow",
+    steps: [
+      { label: "Request", detail: "消息与运行配置进入 Gateway" },
+      { label: "Run record", detail: "登记身份、状态与所有权" },
+      { label: "Agent loop", detail: "模型与工具交替推进任务" },
+      { label: "Events", detail: "流式交付、存储与重放" },
+    ],
+  },
   map: ["POST /runs/stream", "RunManager", "Agent Graph", "SSE + durable state"],
   englishMap: ["Gateway", "Run manager", "Agent graph", "Durable state"],
   snippets: [

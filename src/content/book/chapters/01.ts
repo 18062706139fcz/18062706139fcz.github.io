@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "What DeerFlow Is",
   englishSummary:
     "DeerFlow is an open-source super-agent harness rather than a fixed research workflow. This chapter maps the product surface to the runtime underneath it: a lead agent, middleware, tools and skills, sub-agents, a sandbox, persistence, and streaming delivery.",
+  diagram: {
+    title: "Super Agent Harness 总览",
+    caption: "一次目标如何穿过产品入口，进入可扩展、可恢复的 Agent 运行时。",
+    kind: "layers",
+    steps: [
+      { label: "UI", detail: "目标、附件与实时反馈" },
+      { label: "Gateway", detail: "线程、Run 与事件入口" },
+      { label: "Lead Agent", detail: "模型、中间件与能力装配" },
+      { label: "Runtime", detail: "Sandbox、状态与持久化" },
+    ],
+  },
   map: ["用户目标", "Lead Agent", "可扩展能力", "可恢复产出"],
   englishMap: ["User goal", "Lead agent", "Extensible capabilities", "Durable output"],
   snippets: [

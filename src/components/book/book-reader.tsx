@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { chapters } from "@/content/book/chapters";
 import type { BookChapter, HighlightedSnippetMap } from "@/content/book/types";
 
+import { BookConceptDiagram } from "./book-concept-diagram";
 import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
 import { CodeExcerpt } from "./code-excerpt";
@@ -131,20 +132,15 @@ export function BookReader({
             <ChineseHero chapter={chapter} />
             {chapter.sections.map((section) => {
               const snippet = chapter.snippets.find((item) => item.id === section.snippetId);
+              const leadParagraphs = snippet ? section.paragraphs.slice(0, 2) : section.paragraphs;
+              const followupParagraphs = snippet ? section.paragraphs.slice(2) : [];
               return (
                 <section id={section.id} key={section.id}>
                   {section.eyebrow ? <span className="book-eyebrow">{section.eyebrow}</span> : null}
                   <h2>{section.title}</h2>
-                  {section.paragraphs.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
+                  {leadParagraphs.map((paragraph, paragraphIndex) => (
+                    <p key={`${section.id}-lead-${paragraphIndex}`}>{paragraph}</p>
                   ))}
-                  {section.bullets ? (
-                    <ul>
-                      {section.bullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
-                      ))}
-                    </ul>
-                  ) : null}
                   {snippet ? (
                     <CodeExcerpt
                       highlightedCode={highlightedSnippets[snippet.id]}
@@ -152,6 +148,16 @@ export function BookReader({
                       onPin={() => togglePinned(snippet.id)}
                       snippet={snippet}
                     />
+                  ) : null}
+                  {followupParagraphs.map((paragraph, paragraphIndex) => (
+                    <p key={`${section.id}-followup-${paragraphIndex}`}>{paragraph}</p>
+                  ))}
+                  {section.bullets ? (
+                    <ul>
+                      {section.bullets.map((bullet) => (
+                        <li key={bullet}>{bullet}</li>
+                      ))}
+                    </ul>
                   ) : null}
                   {section.note ? <aside className="book-note">{section.note}</aside> : null}
                 </section>
@@ -196,7 +202,7 @@ function ChineseHero({ chapter }: { chapter: BookChapter }) {
       <h1>{chapter.title}</h1>
       <h2>{chapter.subtitle}</h2>
       <p className="book-chapter-dek">{chapter.dek}</p>
-      <SystemMap items={chapter.map} />
+      <BookConceptDiagram diagram={chapter.diagram} />
     </header>
   );
 }

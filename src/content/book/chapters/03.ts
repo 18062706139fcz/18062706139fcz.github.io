@@ -8,6 +8,17 @@ const chapter: BookChapter = {
   englishTitle: "The Lead Agent",
   englishSummary:
     "The lead agent is an assembled runtime, not merely a prompt. DeerFlow resolves the model, filters tools, builds an ordered middleware chain, binds ThreadState, and places tracing at the graph root so every model and tool step belongs to one coherent run.",
+  diagram: {
+    title: "Lead Agent 循环",
+    caption: "运行配置先决定装配结果；状态经过中间件后驱动模型与工具，随后进入下一轮。",
+    kind: "loop",
+    steps: [
+      { label: "Runtime config", detail: "解析模型、Agent 与功能开关" },
+      { label: "Middleware", detail: "构建上下文并执行边界策略" },
+      { label: "Model ↔ Tools", detail: "推理、调用、观察结果" },
+      { label: "ThreadState", detail: "保存消息与跨轮运行事实" },
+    ],
+  },
   map: ["Runtime config", "Middleware chain", "Model ↔ Tools", "ThreadState"],
   englishMap: ["Runtime config", "Middleware chain", "Model and tools", "Thread state"],
   snippets: [
