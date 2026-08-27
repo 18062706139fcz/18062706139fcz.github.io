@@ -1,6 +1,20 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("three-chapter DeerFlow Book", () => {
+  test("states the exact DeerFlow main revision used by the book", async ({ page }) => {
+    await page.goto("/chapter/01");
+
+    const baseline = page.getByRole("complementary", { name: "源码分析基线" });
+    await expect(baseline).toContainText("DeerFlow main");
+    await expect(baseline).toContainText("a94b2d88973d9b16ca1e562061fbb7e38c957820");
+    await expect(baseline).toContainText("2026 年 8 月 27 日");
+    await expect(baseline).toContainText("后续 main 可能变化");
+    await expect(baseline.getByRole("link", { name: /查看该提交/ })).toHaveAttribute(
+      "href",
+      "https://github.com/bytedance/deer-flow/commit/a94b2d88973d9b16ca1e562061fbb7e38c957820",
+    );
+  });
+
   test("presents exactly one reading map, one mental model, and one end-to-end trace", async ({
     page,
   }) => {

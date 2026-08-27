@@ -254,6 +254,26 @@ function ChineseHero({ chapter }: { chapter: BookChapter }) {
       <h1>{chapter.title}</h1>
       <h2>{chapter.subtitle}</h2>
       <p className="book-chapter-dek">{chapter.dek}</p>
+      {chapter.sourceBaseline ? (
+        <aside aria-label="源码分析基线" className="book-source-baseline">
+          <div>
+            <span>SOURCE BASELINE</span>
+            <strong>
+              DeerFlow {chapter.sourceBaseline.branch} · {chapter.sourceBaseline.committedOn}
+            </strong>
+          </div>
+          <a
+            aria-label={`查看该提交 ${chapter.sourceBaseline.commit}`}
+            href={chapter.sourceBaseline.url}
+            rel="noreferrer"
+            target="_blank"
+          >
+            <code>{chapter.sourceBaseline.commit}</code>
+            <ExternalLink aria-hidden="true" size={14} />
+          </a>
+          <p>{chapter.sourceBaseline.note}</p>
+        </aside>
+      ) : null}
       <CommandTrace trace={chapter.commandTrace} />
       <BookConceptDiagram diagram={chapter.diagram} />
     </header>

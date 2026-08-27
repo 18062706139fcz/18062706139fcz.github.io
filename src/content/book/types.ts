@@ -47,6 +47,14 @@ export type BookFlowAnchor = {
   call: string;
 };
 
+export type BookSourceBaseline = {
+  branch: string;
+  commit: string;
+  committedOn: string;
+  note: string;
+  url: string;
+};
+
 export type BookCoreCallNode = {
   depth: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   file: string;
@@ -95,5 +103,6 @@ export type BookChapter = {
   proseTerms: string[];
   snippets: BookSnippet[];
   sections: BookSection[];
+  sourceBaseline?: BookSourceBaseline;
   coreCallStack?: BookCoreCallNode[];
 };

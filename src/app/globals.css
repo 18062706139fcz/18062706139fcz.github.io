@@ -742,6 +742,66 @@ html[data-book-theme="light"] .book-cover-map {
   line-height: 1.85;
 }
 
+.book-source-baseline {
+  position: relative;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 10px 22px;
+  margin: -8px 0 28px;
+  padding: 18px 20px;
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--book-panel) 72%, transparent);
+}
+
+.book-source-baseline > div {
+  display: grid;
+  grid-row: span 2;
+  align-content: start;
+  gap: 5px;
+}
+
+.book-source-baseline span {
+  color: var(--book-accent);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+}
+
+.book-source-baseline strong {
+  color: var(--book-ink);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.book-source-baseline a {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--book-ink);
+}
+
+.book-source-baseline a:hover {
+  color: var(--book-accent);
+}
+
+.book-source-baseline code {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+.book-source-baseline > p {
+  margin: 0;
+  color: var(--book-muted);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
 .book-command-trace {
   position: relative;
   overflow: hidden;
@@ -2470,6 +2530,15 @@ html.no-js .book-code .shiki span {
 }
 
 @media (max-width: 560px) {
+  .book-source-baseline {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .book-source-baseline > div {
+    grid-row: auto;
+  }
+
   .book-article > section p,
   .book-article > section li {
     font-size: 16.5px;

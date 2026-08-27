@@ -1,7 +1,8 @@
 import type { BookSnippet } from "../types";
 
-const commit = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
-const github = `https://github.com/bytedance/deer-flow/blob/${commit}`;
+export const DEERFLOW_SOURCE_COMMIT = "a94b2d88973d9b16ca1e562061fbb7e38c957820";
+export const DEERFLOW_SOURCE_COMMIT_URL = `https://github.com/bytedance/deer-flow/commit/${DEERFLOW_SOURCE_COMMIT}`;
+const github = `https://github.com/bytedance/deer-flow/blob/${DEERFLOW_SOURCE_COMMIT}`;
 
 const sourceExcerpts: BookSnippet[] = [
   {

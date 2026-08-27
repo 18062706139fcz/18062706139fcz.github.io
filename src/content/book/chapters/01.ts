@@ -1,6 +1,10 @@
 import type { BookChapter } from "../types";
 import { teachingCommandTrace } from "../teaching-command";
-import { selectSourceExcerpts } from "./source-excerpts";
+import {
+  DEERFLOW_SOURCE_COMMIT,
+  DEERFLOW_SOURCE_COMMIT_URL,
+  selectSourceExcerpts,
+} from "./source-excerpts";
 
 const chapter: BookChapter = {
   slug: "01",
@@ -52,6 +56,13 @@ const chapter: BookChapter = {
     "sandbox-interface",
     "artifact-update",
   ]),
+  sourceBaseline: {
+    branch: "main",
+    commit: DEERFLOW_SOURCE_COMMIT,
+    committedOn: "2026 年 8 月 27 日",
+    note: "本文的分析、代码摘录和源码链接均以该提交为准；后续 main 可能变化，文件位置与运行行为也可能随之调整。",
+    url: DEERFLOW_SOURCE_COMMIT_URL,
+  },
   sections: [
     {
       id: "start-with-task",
