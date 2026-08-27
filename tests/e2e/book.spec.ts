@@ -79,6 +79,20 @@ test.describe("standalone DeerFlow Book", () => {
     );
   });
 
+  test("serves the official DeerFlow favicon", async ({ page }) => {
+    await page.goto("/chapter/03");
+
+    const icon = page.locator('link[rel="icon"]');
+    await expect(icon).toHaveCount(1);
+    const href = await icon.getAttribute("href");
+    expect(href).toMatch(/^\/favicon\.ico(?:\?.*)?$/);
+
+    const response = await page.request.get(href!);
+    expect(response.ok()).toBe(true);
+    const body = await response.body();
+    expect([...body.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+  });
+
   test("puts Middleware and Memory in the main learning path", async ({ page }) => {
     await page.goto("/chapter/04");
     await expect(
