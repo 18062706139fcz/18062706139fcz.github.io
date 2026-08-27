@@ -42,6 +42,24 @@ async def task_tool(
     subagent_type: str,
     tool_call_id: Annotated[str, InjectedToolCallId],
 ) -> str | Command:`,
+      guide: {
+        question: "父 Agent 发起一次委派时，task 工具必须提供哪些边界信息？",
+        focus: [
+          {
+            needle: "    description: str,",
+            explanation: "简短 description 用于进度和任务记录，不承担完整执行说明。",
+          },
+          {
+            needle: "    prompt: str,",
+            explanation: "prompt 是子 Agent 真正收到的自洽任务，必须包含目标、输入和输出要求。",
+          },
+          {
+            needle: "    subagent_type: str,",
+            explanation: "subagent_type 从注册表选择整套模型、工具、技能和预算配置。",
+          },
+        ],
+        conclusion: "委派是一个结构化 Tool 调用：显示说明、完整任务和执行者类型各自承担不同职责。",
+      },
     },
     {
       id: "06-subagent-stream",
@@ -62,6 +80,24 @@ async def task_tool(
             token_usage_records=collector.snapshot_records(),
         )
         return result`,
+      guide: {
+        question: "为什么点击取消后，正在执行远程工具的 Sub-agent 可能不会立刻停止？",
+        focus: [
+          {
+            needle: 'async for chunk in agent.astream(state, config=run_config, context=context, stream_mode="values"):  # type: ignore[arg-type]',
+            explanation: "Executor 通过 astream 迭代状态，只有循环重新获得控制权时才能执行检查。",
+          },
+          {
+            needle: "    if result.cancel_event.is_set():",
+            explanation: "取消信号在每个 chunk 边界读取，而不是强制中断工具内部正在等待的系统调用。",
+          },
+          {
+            needle: "        return result",
+            explanation: "观察到取消后，Executor 写入 CANCELLED 终态并返回已经结算的 SubagentResult。",
+          },
+        ],
+        conclusion: "Sub-agent 取消是 astream 边界上的协作式停止；长工具调用要先返回或产出下一个 chunk。",
+      },
     },
     {
       id: "06-registry-resolution",
@@ -88,6 +124,24 @@ is_builtin = name in BUILTIN_SUBAGENTS
 agent_override = subagents_config.agents.get(name)
 
 overrides = {}`,
+      guide: {
+        question: "subagent_type 如何从一个名称解析成完整执行配置？",
+        focus: [
+          {
+            needle: "config = BUILTIN_SUBAGENTS.get(name)",
+            explanation: "解析首先查询经过维护的内置类型，常用执行者拥有确定默认值。",
+          },
+          {
+            needle: "    config = _build_custom_subagent_config(name, app_config=app_config)",
+            explanation: "内置未命中后才尝试应用级 custom_agents，扩展不会覆盖已有内置名称。",
+          },
+          {
+            needle: "agent_override = subagents_config.agents.get(name)",
+            explanation: "找到基础配置后再读取该 Agent 的显式覆盖，而不是粗暴套用所有全局默认值。",
+          },
+        ],
+        conclusion: "Registry 按内置、自定义、托管配置的顺序解析类型，再应用具名覆盖，最终得到完整 SubagentConfig。",
+      },
     },
     {
       id: "06-initial-state",
@@ -106,6 +160,24 @@ messages.append(HumanMessage(content=task))
 state: dict[str, Any] = {
     "messages": messages,
 }`,
+      guide: {
+        question: "子 Agent 的第一条消息列为什么不复制父线程的完整历史？",
+        focus: [
+          {
+            needle: "messages: list[Any] = []",
+            explanation: "Executor 从空消息列开始构建子任务上下文，没有继承父 Agent 的 transcript。",
+          },
+          {
+            needle: "    messages.append(SystemMessage(content=self._assembled_system_prompt))",
+            explanation: "存在系统片段时只加入重新装配的执行边界和能力说明。",
+          },
+          {
+            needle: "messages.append(HumanMessage(content=task))",
+            explanation: "随后加入完整 task 作为唯一初始用户任务，需要的事实必须在这里或共享文件中。",
+          },
+        ],
+        conclusion: "子 Agent 以重新装配的 SystemMessage 和自洽 task 开始，父消息历史不会自动复制进独立循环。",
+      },
     },
   ],
   sections: [

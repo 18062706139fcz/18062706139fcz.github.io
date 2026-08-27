@@ -52,6 +52,24 @@ const chapter: BookChapter = {
         env: dict[str, str] | None = None,
         timeout: float | None = None,
     ) -> str:`,
+      guide: {
+        question: "Sandbox 抽象保证了哪些共同能力，又没有保证哪一种隔离实现？",
+        focus: [
+          {
+            needle: "class Sandbox(ABC):",
+            explanation: "Sandbox 是抽象接口，业务工具依赖共同契约而不是某个容器或本地实现。",
+          },
+          {
+            needle: "    def id(self) -> str:",
+            explanation: "稳定 id 允许 ThreadState 保存可序列化引用，再由 provider 查找真实环境。",
+          },
+          {
+            needle: "    def execute_command(",
+            explanation: "命令执行是最小能力之一，但接口本身没有声明进程位于容器还是宿主机。",
+          },
+        ],
+        conclusion: "Sandbox 统一 id 与执行接口；实际隔离强度由 provider 实现决定，不能从抽象类名称推断。",
+      },
     },
     {
       id: "07-lazy-acquire",
@@ -64,6 +82,24 @@ const chapter: BookChapter = {
     sandbox_id = provider.acquire(thread_id, user_id=user_id)
     logger.info(f"Acquiring sandbox {sandbox_id}")
     return sandbox_id`,
+      guide: {
+        question: "首次文件工具调用时，Sandbox 如何绑定到正确用户和 Thread？",
+        focus: [
+          {
+            needle: "    provider = get_sandbox_provider()",
+            explanation: "Middleware 从服务层取得当前 provider，工具无需知道本地、容器或远程实现。",
+          },
+          {
+            needle: "    sandbox_id = provider.acquire(thread_id, user_id=user_id)",
+            explanation: "租用同时传入 thread_id 和 user_id，把工作目录归属固定到线程与用户。",
+          },
+          {
+            needle: "    return sandbox_id",
+            explanation: "状态层只接收可序列化 id，provider 客户端和进程句柄继续留在服务层。",
+          },
+        ],
+        conclusion: "SandboxProvider 按用户和线程获取环境，再把稳定 sandbox_id 写回运行状态供后续工具复用。",
+      },
     },
     {
       id: "07-present-files",
@@ -78,6 +114,20 @@ return Command(
         "messages": [ToolMessage("Successfully presented files", tool_call_id=tool_call_id)],
     },
 )`,
+      guide: {
+        question: "文件已经写入 outputs 后，present_files 还要更新哪两类消费者？",
+        focus: [
+          {
+            needle: '        "artifacts": normalized_paths,',
+            explanation: "规范化路径写入 artifacts，由 reducer 合并去重并供前端稳定读取。",
+          },
+          {
+            needle: '        "messages": [ToolMessage("Successfully presented files", tool_call_id=tool_call_id)],',
+            explanation: "同一个 Command 还写入配对 ToolMessage，让模型知道本次登记已经成功。",
+          },
+        ],
+        conclusion: "present_files 同时更新结构化 artifacts 和模型消息；磁盘文件只有经过这一步才成为可交付事实。",
+      },
     },
     {
       id: "07-path-traversal",
@@ -92,6 +142,24 @@ return Command(
     for segment in normalised.split("/"):
         if segment == "..":
             raise PermissionError("Access denied: path traversal detected")`,
+      guide: {
+        question: "为什么提示模型不要使用 ../ 不能替代路径安全检查？",
+        focus: [
+          {
+            needle: '    normalised = path.replace("\\\\", "/")',
+            explanation: "检查前统一 Windows 与 Unix 分隔符，避免用反斜杠绕开同一规则。",
+          },
+          {
+            needle: '    for segment in normalised.split("/"):',
+            explanation: "路径按真实 segment 检查，不会把文件名中无害的两个点误判为目录跳转。",
+          },
+          {
+            needle: '            raise PermissionError("Access denied: path traversal detected")',
+            explanation: "命中父目录 segment 时由工具代码确定性拒绝，即使模型坚持调用也无法越界。",
+          },
+        ],
+        conclusion: "路径遍历防护在执行层规范化并逐段检查输入；安全边界不依赖 Prompt 是否被模型遵守。",
+      },
     },
     {
       id: "07-frontend-artifacts",
@@ -111,6 +179,24 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
   }
   return \`\${getBackendBaseURL()}/api/threads/\${encodeURIComponent(threadId)}/artifacts\${encodeArtifactPath(absolutePath)}\`;
 }`,
+      guide: {
+        question: "前端为什么读取 ThreadState.artifacts，而不是扫描 Sandbox 或解析聊天文本？",
+        focus: [
+          {
+            needle: "  return thread.values.artifacts ?? EMPTY_ARTIFACT_PATHS;",
+            explanation: "界面从结构化线程状态读取交付路径，空值也使用稳定的只读空集合。",
+          },
+          {
+            needle: "export function resolveArtifactURL(absolutePath: string, threadId: string) {",
+            explanation: "下载地址同时要求绝对虚拟路径和 threadId，保留每次读取的线程归属检查。",
+          },
+          {
+            needle: "  return `${getBackendBaseURL()}/api/threads/${encodeURIComponent(threadId)}/artifacts${encodeArtifactPath(absolutePath)}`;",
+            explanation: "路径与线程标识分别编码后交给 Artifact API，而不是直接暴露宿主文件地址。",
+          },
+        ],
+        conclusion: "前端只消费已登记 artifacts，并通过 threadId 构造受控 API 地址；ToolMessage 和目录扫描都不是交付接口。",
+      },
     },
   ],
   sections: [

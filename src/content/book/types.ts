@@ -4,7 +4,7 @@ export type BookSnippet = {
   label: string;
   sourceUrl: string;
   code: string;
-  guide?: BookSourceGuide;
+  guide: BookSourceGuide;
 };
 
 export type BookSourceFocus = {

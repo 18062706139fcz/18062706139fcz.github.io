@@ -45,6 +45,24 @@ const chapter: BookChapter = {
     progress_reporter: Callable[[dict], Awaitable[None]] | None = None,
     progress_flush_interval: float = 5.0,
 ):`,
+      guide: {
+        question: "RunJournal 为什么同时需要 run_id、thread_id 和 event_store？",
+        focus: [
+          {
+            needle: "    run_id: str,",
+            explanation: "run_id 把日志观察归到一次具体执行，避免同线程多次运行相互混淆。",
+          },
+          {
+            needle: "    thread_id: str,",
+            explanation: "thread_id 保留持续会话范围，使事件能够与 Thread 历史共同查询。",
+          },
+          {
+            needle: "    event_store: RunEventStore,",
+            explanation: "Journal 把整理后的观察写入独立事件存储，不把实时 Bridge 当作长期历史库。",
+          },
+        ],
+        conclusion: "RunJournal 用两个标识确定事件归属，并通过 RunEventStore 保存可查询历史；实时推送是另一条通道。",
+      },
     },
     {
       id: "08-checkpointer",
@@ -54,6 +72,20 @@ const chapter: BookChapter = {
         "https://github.com/bytedance/deer-flow/blob/a94b2d88973d9b16ca1e562061fbb7e38c957820/backend/packages/harness/deerflow/runtime/checkpointer/async_provider.py",
       code: `@contextlib.asynccontextmanager
 async def make_checkpointer(app_config: AppConfig | None = None) -> AsyncIterator[Checkpointer]:`,
+      guide: {
+        question: "Checkpoint 后端为什么由应用生命周期管理，而不是每条 Run 临时创建？",
+        focus: [
+          {
+            needle: "@contextlib.asynccontextmanager",
+            explanation: "异步上下文管理器把连接建立、schema 准备和退出清理放进同一生命周期。",
+          },
+          {
+            needle: "async def make_checkpointer(app_config: AppConfig | None = None) -> AsyncIterator[Checkpointer]:",
+            explanation: "工厂根据 AppConfig 选择并产出 Checkpointer，调用方依赖统一异步接口。",
+          },
+        ],
+        conclusion: "make_checkpointer 在应用生命周期内管理共享后端资源，Run 只使用产出的 Checkpointer 而不重复开连接。",
+      },
     },
     {
       id: "08-event-store",
@@ -72,6 +104,24 @@ async def list_events(
     limit: int = 500,
     after_seq: int | None = None,
 ) -> list[dict]:`,
+      guide: {
+        question: "RunEventStore 的历史游标为什么不能直接当作 SSE Last-Event-ID？",
+        focus: [
+          {
+            needle: "    thread_id: str,",
+            explanation: "事件查询首先限定 Thread，持久历史的作用域不等于单条实时流。",
+          },
+          {
+            needle: "    run_id: str,",
+            explanation: "run_id 再筛选具体执行，支持同一线程中分别检查多条 Run。",
+          },
+          {
+            needle: "    after_seq: int | None = None,",
+            explanation: "持久查询使用整数 seq 翻页；Bridge 的字符串事件 id 属于另一套协议。",
+          },
+        ],
+        conclusion: "RunEventStore 以 thread/run 和整数 seq 查询持久历史；Last-Event-ID 只定位当前 StreamBridge 的重放位置。",
+      },
     },
     {
       id: "08-run-record",
@@ -99,6 +149,24 @@ class RunRecord:
     # Serializes startup if an admitted run is ever handed to more than one worker path.
     start_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)`,
+      guide: {
+        question: "为什么数据库中的 running RunRecord 不能证明当前进程仍有活跃 task？",
+        focus: [
+          {
+            needle: "    status: RunStatus",
+            explanation: "status 是管理字段，可以持久化并被 API 查询，但可能暂时落后于进程故障。",
+          },
+          {
+            needle: "    task: asyncio.Task | None = field(default=None, repr=False)",
+            explanation: "asyncio task 是进程内对象，worker 退出后无法由数据库记录自动重建。",
+          },
+          {
+            needle: "    abort_event: asyncio.Event = field(default_factory=asyncio.Event, repr=False)",
+            explanation: "本地取消事件同样依附 owner 进程，跨 worker 取消还需要持久请求和租约协议。",
+          },
+        ],
+        conclusion: "RunRecord 混合管理字段与进程内执行句柄；判断存活必须结合 owner 租约，而不能只读 status。",
+      },
     },
     {
       id: "08-stream-bridge",
@@ -128,6 +196,24 @@ if config.type == "redis":
         max_connections=config.max_connections,
         stream_ttl_seconds=config.stream_ttl_seconds,
     )`,
+      guide: {
+        question: "单进程与多 Worker 部署为什么需要不同的 StreamBridge？",
+        focus: [
+          {
+            needle: 'if config is None or config.type == "memory":',
+            explanation: "未配置或 memory 类型时使用进程内实现，适合生产者与消费者在同一进程。",
+          },
+          {
+            needle: "        await bridge.close()",
+            explanation: "Memory bridge 的资源跟随应用上下文关闭，进程退出后保留窗口随之消失。",
+          },
+          {
+            needle: 'if config.type == "redis":',
+            explanation: "Redis 分支提供跨 Gateway 进程的共享实时流和带 TTL 的短期重放。",
+          },
+        ],
+        conclusion: "MemoryStreamBridge 服务单进程实时传输，RedisStreamBridge 服务跨进程交付；两者都不替代持久事件库。",
+      },
     },
   ],
   sections: [

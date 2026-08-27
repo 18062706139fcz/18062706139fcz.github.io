@@ -51,6 +51,24 @@ if include_uploads:
 
     thread_hooks.append(UploadsMiddleware())
 thread_hooks.append(SandboxMiddleware(lazy_init=lazy_init))`,
+      guide: {
+        question: "公共 Middleware 为什么先分成外层清洗与线程级准备，而不是随意排成列表？",
+        focus: [
+          {
+            needle: "outer_wrappers: list[AgentMiddleware] = [",
+            explanation: "输入与工具结果清洗被明确放入外层 wrapper，先形成跨调用的保护边界。",
+          },
+          {
+            needle: "    ThreadDataMiddleware(lazy_init=lazy_init),",
+            explanation: "ThreadData 位于线程 hook 起点，后续上传和 Sandbox 才能使用已经解析的目录。",
+          },
+          {
+            needle: "thread_hooks.append(SandboxMiddleware(lazy_init=lazy_init))",
+            explanation: "Sandbox 在上传处理之后加入，运行环境建立依赖于同一线程的数据边界。",
+          },
+        ],
+        conclusion: "Middleware 分层表达依赖顺序：外层先清洗，线程 hook 再依次准备目录、上传信息和 Sandbox。",
+      },
     },
     {
       id: "04-context-assembly",
@@ -64,6 +82,20 @@ thread_hooks.append(SandboxMiddleware(lazy_init=lazy_init))`,
 from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
 middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))`,
+      guide: {
+        question: "DynamicContextMiddleware 在完整 Lead Agent 链中处于什么位置？",
+        focus: [
+          {
+            needle: "middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)",
+            explanation: "公共 runtime middlewares 先完成装配，动态上下文并不替代它们的职责。",
+          },
+          {
+            needle: "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
+            explanation: "日期和可选记忆随后作为单独组件加入，来源与上传、工具绑定保持分离。",
+          },
+        ],
+        conclusion: "DynamicContext 只在公共链之后补充会变化的上下文；模型最终输入仍由多种 Middleware 共同构造。",
+      },
     },
     {
       id: "04-tool-order",
@@ -86,6 +118,24 @@ if tool_progress_config.enabled:
     tail.append(ToolProgressMiddleware.from_config(tool_progress_config))
 
 tail.append(ToolErrorHandlingMiddleware(app_config=app_config))`,
+      guide: {
+        question: "为什么 ToolProgress 必须放在 ToolErrorHandling 的外层？",
+        focus: [
+          {
+            needle: "    tail.append(ReadBeforeWriteMiddleware())",
+            explanation: "读前写检查先进入 tail，可以在真正执行前短路不满足条件的文件修改。",
+          },
+          {
+            needle: "    tail.append(ToolProgressMiddleware.from_config(tool_progress_config))",
+            explanation: "ToolProgress 先注册为外层，返回阶段才能读取内层已经标准化的结果元数据。",
+          },
+          {
+            needle: "tail.append(ToolErrorHandlingMiddleware(app_config=app_config))",
+            explanation: "ToolErrorHandling 最后加入内层，把异常或结果转换后再交回外层进度组件。",
+          },
+        ],
+        conclusion: "工具 wrapper 的列表前项包住后项；Progress 位于 ErrorHandling 外层，才能观察标准化后的成功或失败。",
+      },
     },
     {
       id: "04-memory-condition",
@@ -101,6 +151,20 @@ else:
     if resolved_app_config.memory.mode == "tool" and not resolved_app_config.memory.enabled:
         logger.warning("memory.mode is 'tool' but memory.enabled is false; memory tools will not be registered.")
     middlewares.append(MemoryMiddleware(agent_name=agent_name, memory_config=resolved_app_config.memory))`,
+      guide: {
+        question: "tool mode 与 middleware mode 为什么会装配不同的 Memory 行为？",
+        focus: [
+          {
+            needle: "if should_use_memory_tools(resolved_app_config.memory):",
+            explanation: "条件首先判断是否由模型显式调用记忆工具，工具式路径不会默认被动写入。",
+          },
+          {
+            needle: "    if backend_requires_passive_writes_in_tool_mode(resolved_app_config.memory.manager_class):",
+            explanation: "只有后端明确声明需要被动捕获时，tool mode 才额外保留 MemoryMiddleware。",
+          },
+        ],
+        conclusion: "Memory mode 决定由模型主动调用工具还是由生命周期被动捕获；后端能力只在明确条件下改变默认装配。",
+      },
     },
     {
       id: "04-terminal-tail",
@@ -126,6 +190,24 @@ if safety_config.enabled:
 
 # ClarificationMiddleware should always be last
 middlewares.append(ClarificationMiddleware())`,
+      guide: {
+        question: "为什么 terminal tail 的注册顺序与实际 after_model 执行顺序相反？",
+        focus: [
+          {
+            needle: "middlewares.append(TerminalResponseMiddleware())",
+            explanation: "TerminalResponse 较早注册，因此在逆序 after_model 链中较晚看到清理后的消息。",
+          },
+          {
+            needle: "    middlewares.append(SafetyFinishReasonMiddleware.from_config(safety_config))",
+            explanation: "Safety 较后注册，会先清除安全终止响应里不应继续执行的 tool calls。",
+          },
+          {
+            needle: "middlewares.append(ClarificationMiddleware())",
+            explanation: "Clarification 固定在尾部，使澄清中断在预期的最外层收尾位置处理。",
+          },
+        ],
+        conclusion: "after_model 逆序派发使后注册的 Safety 先执行；注册位置本身就是终态行为的一部分。",
+      },
     },
   ],
   sections: [

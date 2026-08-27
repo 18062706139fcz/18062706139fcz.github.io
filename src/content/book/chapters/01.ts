@@ -50,6 +50,24 @@ const chapter: BookChapter = {
     name: str = "default",
     subagent_runtime: SubagentRuntime | None = None,
 ) -> CompiledStateGraph:`,
+      guide: {
+        question: "为什么 DeerFlow 的 Agent 工厂不只是接收一个模型和一段 Prompt？",
+        focus: [
+          {
+            needle: "    middleware: list[AgentMiddleware] | None = None,",
+            explanation: "工厂把 Middleware 链作为一等输入，说明控制规则属于 Agent 装配而非模型内部。",
+          },
+          {
+            needle: "    checkpointer: BaseCheckpointSaver | None = None,",
+            explanation: "checkpointer 同样在构造期注入，使图状态保存成为运行时能力的一部分。",
+          },
+          {
+            needle: "    subagent_runtime: SubagentRuntime | None = None,",
+            explanation: "子 Agent 运行时拥有独立参数入口，并不是靠 Prompt 临时约定出来的能力。",
+          },
+        ],
+        conclusion: "DeerFlow 工厂装配模型、工具、Middleware、状态保存和子 Agent 运行时，产物是一张可执行状态图。",
+      },
     },
     {
       id: "01-agent-factory",
@@ -66,6 +84,24 @@ if skill_setup.describe_skill_tool:
     authorization_candidates.append(skill_setup.describe_skill_tool)
 if should_use_memory_tools(resolved_app_config.memory):
     _append_memory_tools_without_name_conflicts(authorization_candidates)`,
+      guide: {
+        question: "Lead Agent 的可用工具为什么会随本次运行配置发生变化？",
+        focus: [
+          {
+            needle: "configured_tools = raw_tools + extra_tools",
+            explanation: "基础工具与额外工具先合并，候选集合来自运行时解析结果而不是全局常量。",
+          },
+          {
+            needle: "    configured_tools = [tool for tool in configured_tools if tool.name not in _NON_INTERACTIVE_DISABLED_TOOL_NAMES]",
+            explanation: "非交互模式会主动移除需要人类参与的工具，运行模式直接收窄能力边界。",
+          },
+          {
+            needle: "    _append_memory_tools_without_name_conflicts(authorization_candidates)",
+            explanation: "只有配置选择工具式 Memory 时，记忆工具才会在去重后进入授权候选。",
+          },
+        ],
+        conclusion: "Lead Agent 看到的工具集合由模式、扩展和 Memory 配置共同生成，并非部署中所有工具的全集。",
+      },
     },
     {
       id: "01-run-request",
@@ -82,6 +118,24 @@ if should_use_memory_tools(resolved_app_config.memory):
     input: dict[str, Any] | None = Field(default=None, description="Graph input (e.g. {messages: [...]})")
     command: dict[str, Any] | None = Field(default=None, description="LangGraph Command")
     metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")`,
+      guide: {
+        question: "Gateway 创建 Run 时接收的是模型消息，还是完整的运行请求？",
+        focus: [
+          {
+            needle: '    model_config = ConfigDict(extra="forbid")',
+            explanation: "请求模型拒绝未声明字段，Gateway 先按明确协议校验运行输入。",
+          },
+          {
+            needle: "    input: dict[str, Any] | None = Field(default=None, description=\"Graph input (e.g. {messages: [...]})\")",
+            explanation: "messages 只是 graph input 的一种内容，并不等于整个 HTTP 请求。",
+          },
+          {
+            needle: '    metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")',
+            explanation: "运行管理元数据与图输入分字段保存，生命周期和消费者并不相同。",
+          },
+        ],
+        conclusion: "RunCreateRequest 同时承载 Agent 选择、图输入、命令和管理元数据，Gateway 不会把整个请求原样发给模型。",
+      },
     },
     {
       id: "01-run-context",
@@ -107,6 +161,24 @@ class RunContext:
     app_config: AppConfig | None = field(default=None)
     extensions: Any | None = field(default=None)
     checkpoint_channel_mode: CheckpointChannelMode = "full"`,
+      guide: {
+        question: "RunContext 保存的是 Agent 状态，还是执行代码依赖的基础设施？",
+        focus: [
+          {
+            needle: "@dataclass(frozen=True)",
+            explanation: "RunContext 是不可变依赖容器，用来稳定传递一次运行所需的服务对象。",
+          },
+          {
+            needle: "    event_store: Any | None = field(default=None)",
+            explanation: "事件存储以服务依赖出现，不会因为存在于 context 就进入模型消息。",
+          },
+          {
+            needle: "    thread_store: Any | None = field(default=None)",
+            explanation: "线程存储与 checkpointer 并列，表明它们是不同职责的持久化接口。",
+          },
+        ],
+        conclusion: "RunContext 聚合 checkpointer、事件和线程存储等基础设施；它供运行代码使用，不是 ThreadState 或模型 Context。",
+      },
     },
   ],
   sections: [

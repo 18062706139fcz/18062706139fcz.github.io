@@ -52,6 +52,24 @@ date_reminder = _format_current_date_reminder(current_date)
 memory_block = memory_context.strip() if memory_context else None
 
 return date_reminder, memory_block`,
+      guide: {
+        question: "长期记忆已经存进后端时，什么条件决定它会不会进入本轮模型请求？",
+        focus: [
+          {
+            needle: "injection_enabled = self._app_config.memory.injection_enabled if self._app_config else True",
+            explanation: "召回注入拥有独立开关，后端启用不等于每次运行都自动把记忆送给模型。",
+          },
+          {
+            needle: "        user_id=resolve_runtime_user_id(runtime),",
+            explanation: "召回请求使用运行时解析出的用户身份，避免跨用户读取同一份长期记忆。",
+          },
+          {
+            needle: "return date_reminder, memory_block",
+            explanation: "日期提醒与记忆块分开返回，调用方可以用不同消息权限处理两类内容。",
+          },
+        ],
+        conclusion: "记忆只有在 injection_enabled 开启、身份解析正确且召回成功后，才会作为独立 memory block 进入本轮。",
+      },
     },
     {
       id: "06-capture",
@@ -77,6 +95,24 @@ def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | 
     )
 
     return None`,
+      guide: {
+        question: "Agent 已经生成最终回答后，长期记忆的写入从哪里开始？",
+        focus: [
+          {
+            needle: "def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | None:",
+            explanation: "捕获入口是 after_agent，明确发生在 Agent 循环已经结束之后。",
+          },
+          {
+            needle: "    add_args = self._resolve_add_args(state, runtime)",
+            explanation: "写入前先统一解析 thread、messages、user 和 trace，缺少必要身份时直接跳过。",
+          },
+          {
+            needle: "    get_memory_manager().add(",
+            explanation: "原始消息最终交给当前后端的 add；Middleware 本身不承诺同步持久化完成。",
+          },
+        ],
+        conclusion: "最终回答完成后，MemoryMiddleware 才解析身份并调用后端 add；回答成功与记忆写入成功因此是两个状态。",
+      },
     },
     {
       id: "06-pre-compaction",
@@ -101,6 +137,24 @@ def after_agent(self, state: MemoryMiddlewareState, runtime: Runtime) -> dict | 
         agent_name=event.agent_name,
         user_id=user_id,
     )`,
+      guide: {
+        question: "消息即将被摘要时，DeerFlow 怎样缩短记忆捕获的等待窗口？",
+        focus: [
+          {
+            needle: "    if not get_memory_config().enabled or not event.thread_id:",
+            explanation: "Hook 只检查记忆开关与 thread_id，保持自己不承担后端事实判断。",
+          },
+          {
+            needle: "    get_memory_manager().add_nowait(",
+            explanation: "即将退出活跃上下文的消息走 add_nowait，表达需要尽快提交而非普通去抖等待。",
+          },
+          {
+            needle: "        list(event.messages_to_summarize),",
+            explanation: "提交范围正是本次准备压缩的原始消息，而不是摘要完成后的概括文本。",
+          },
+        ],
+        conclusion: "摘要前 Hook 把待压缩原文交给 add_nowait，减少正常压缩流程中的竞争窗口，但不构成持久化事务。",
+      },
     },
     {
       id: "06-openviking-boundary",
@@ -121,6 +175,24 @@ def from_config(
     hidden_filter = host_hooks.get("should_keep_hidden_message")
     instance._should_keep_hidden_message = hidden_filter if callable(hidden_filter) else None
     return instance`,
+      guide: {
+        question: "为什么 OpenViking 自动 Memory 不能直接切换到 tool mode？",
+        focus: [
+          {
+            needle: '    mode: Literal["middleware", "tool"] = "middleware",',
+            explanation: "工厂签名保留统一后端协议中的 mode 参数，因此能够在边界处显式校验。",
+          },
+          {
+            needle: '    if mode != "middleware":',
+            explanation: "任何非 middleware 配置都会进入拒绝分支，而不是静默退化为另一种行为。",
+          },
+          {
+            needle: '        raise ValueError("The OpenViking automatic-memory backend supports memory.mode=\'middleware\' only; use OpenViking MCP for explicit model tools")',
+            explanation: "错误直接指出显式模型工具属于 OpenViking MCP，避免混淆两条集成面。",
+          },
+        ],
+        conclusion: "OpenViking 自动后端只实现 Middleware 式召回与捕获；模型显式操作资源必须配置独立 MCP。",
+      },
     },
     {
       id: "06-openviking-config",
@@ -149,6 +221,24 @@ def from_config(
       injection_query: >-
         user profile preferences important entities events ongoing goals
         constraints and prior decisions`,
+      guide: {
+        question: "OpenViking 自动后端的最小配置同时规定了哪些可靠性边界？",
+        focus: [
+          {
+            needle: "  mode: middleware",
+            explanation: "配置明确选择被动召回与捕获路径，与代码中的 mode 校验保持一致。",
+          },
+          {
+            needle: "      read: fail_open",
+            explanation: "读取失败时继续运行并使用空记忆，优先保证当前任务可用性。",
+          },
+          {
+            needle: "      write: log_and_drop",
+            explanation: "写入失败只记录并丢弃，说明默认方案没有至少一次投递保证。",
+          },
+        ],
+        conclusion: "这份配置选择 middleware mode，并把读失败设为降级、写失败设为丢弃；它是 best-effort 记忆而非强一致存储。",
+      },
     },
   ],
   sections: [

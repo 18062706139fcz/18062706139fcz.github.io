@@ -39,6 +39,20 @@ const chapter: BookChapter = {
 if requested_model_name and requested_model_name != default_model_name:
     logger.warning(f"Model '{requested_model_name}' not found in config; fallback to default model '{default_model_name}'.")
 return default_model_name`,
+      guide: {
+        question: "一次 Run 指定不存在的模型名称时，运行时如何决定继续还是失败？",
+        focus: [
+          {
+            needle: "if requested_model_name and app_config.get_model_config(requested_model_name):",
+            explanation: "只有名称能在 AppConfig 中解析到真实配置时，运行时才直接采用请求值。",
+          },
+          {
+            needle: "return default_model_name",
+            explanation: "未知名称在记录告警后落回默认模型，让后续装配仍使用一项有效配置。",
+          },
+        ],
+        conclusion: "模型解析先验证具名配置；未知名称回退默认值，而完全没有默认配置则需要在更早的配置边界处理。",
+      },
     },
     {
       id: "03-runtime-config",
@@ -53,6 +67,20 @@ return default_model_name`,
     if isinstance(context, dict):
         cfg.update(context)
     return cfg`,
+      guide: {
+        question: "旧客户端的 configurable 与新的 runtime context 同时存在时，哪一份配置生效？",
+        focus: [
+          {
+            needle: '    cfg = dict(config.get("configurable", {}) or {})',
+            explanation: "函数先复制旧 configurable，保留兼容调用方已经提交的运行选项。",
+          },
+          {
+            needle: "        cfg.update(context)",
+            explanation: "随后用 runtime context 更新同名键，因此新边界的值拥有更高优先级。",
+          },
+        ],
+        conclusion: "运行配置以 configurable 为兼容底座，再由 context 覆盖；迁移过程有明确而可预测的优先级。",
+      },
     },
     {
       id: "03-middleware-order",
@@ -67,6 +95,20 @@ return default_model_name`,
 from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
 
 middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))`,
+      guide: {
+        question: "日期和长期记忆为什么由 Middleware 追加，而不直接拼进固定系统提示？",
+        focus: [
+          {
+            needle: "middlewares = build_lead_runtime_middlewares(**runtime_middleware_kwargs)",
+            explanation: "Lead Agent 先构造公共运行链，线程、Sandbox 和工具边界已经在其中确定。",
+          },
+          {
+            needle: "middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))",
+            explanation: "动态上下文作为独立组件追加，只负责本次会话会变化的信息注入。",
+          },
+        ],
+        conclusion: "固定系统提示保持可缓存，日期和可选记忆由 DynamicContextMiddleware 在运行边界单独加入。",
+      },
     },
     {
       id: "03-thread-state",
@@ -88,6 +130,24 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
     skill_context: Annotated[list[SkillEntry], merge_skill_context]
     summary_text: NotRequired[str | None]
     background_tasks: NotRequired[list[BackgroundTaskState]]`,
+      guide: {
+        question: "为什么 DeerFlow 的 ThreadState 不只保存一串聊天消息？",
+        focus: [
+          {
+            needle: "class ThreadState(AgentState):",
+            explanation: "ThreadState 扩展基础 AgentState，保留 messages 之外的 DeerFlow 运行字段。",
+          },
+          {
+            needle: "    artifacts: Annotated[list[str], merge_artifacts]",
+            explanation: "Artifact 使用独立 reducer 合并，文件交付事实不会被塞进普通消息文本。",
+          },
+          {
+            needle: "    delegations: Annotated[list[DelegationEntry], merge_delegations]",
+            explanation: "委派账本拥有结构化字段，使摘要消息后仍能保存子任务关系。",
+          },
+        ],
+        conclusion: "ThreadState 把 Sandbox、Artifact、委派和技能引用作为可合并状态保存，模型消息只是其中一部分。",
+      },
     },
   ],
   sections: [

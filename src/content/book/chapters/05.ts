@@ -46,6 +46,24 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
     # first use).  Offload to a thread so the event loop is never blocked
     # — a blocking call here starves all concurrent HTTP handlers (auth,
     # SSE heartbeats, etc.).  See issue #3402.`,
+      guide: {
+        question: "动态日期和记忆是在每次模型调用前重算，还是在 Agent 入口处理？",
+        focus: [
+          {
+            needle: "def before_agent(self, state, runtime: Runtime) -> dict | None:",
+            explanation: "同步入口实现的是 before_agent，作用范围是整条 Agent 运行而非每个模型节点。",
+          },
+          {
+            needle: "    result = self._inject(state, runtime)",
+            explanation: "注入逻辑读取当前 state 与 runtime，并以状态补丁形式返回动态内容。",
+          },
+          {
+            needle: "    self._record_effective_memory(state, result, runtime)",
+            explanation: "实际注入的记忆会被单独记录，便于区分后端存储内容与本轮有效内容。",
+          },
+        ],
+        conclusion: "DynamicContext 在 Agent 入口构造一次动态补丁并记录有效记忆，不是每轮模型调用的总上下文重算器。",
+      },
     },
     {
       id: "04-summary-factory",
@@ -62,6 +80,24 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
     anchor_model_name=anchor_name,
     extensions=extensions,
 )`,
+      guide: {
+        question: "摘要为什么需要独立模型信息和摘要前 Hook，而不只是一个 token 阈值？",
+        focus: [
+          {
+            needle: "    before_summarization=hooks,",
+            explanation: "摘要前 hooks 可以先保存即将离开活跃窗口的重要信息，例如提交长期记忆。",
+          },
+          {
+            needle: "    configured_model_name=config.model_name,",
+            explanation: "摘要模型可单独配置，不必与本次 Lead Agent 正在使用的模型完全相同。",
+          },
+          {
+            needle: "    run_model_name=run_model_name,",
+            explanation: "运行模型名称仍被传入，用于在没有独立配置时解析一致的摘要执行选择。",
+          },
+        ],
+        conclusion: "Summarization 是带前置 Hook 和模型解析的状态转换，不是到达阈值后随手截断旧消息。",
+      },
     },
     {
       id: "04-skill-preservation",
@@ -79,6 +115,24 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
     if skills:
         updates["skill_context"] = skills
     return updates or None`,
+      guide: {
+        question: "旧工具消息被摘要后，技能和委派信息怎样继续保存在状态里？",
+        focus: [
+          {
+            needle: "    delegation_update = self._capture_delegations(state, runtime)",
+            explanation: "中间件先从当前状态提取委派账本，而不是依赖摘要模型记住子任务细节。",
+          },
+          {
+            needle: "    skills = extract_skills(messages, skills_root=self._skills_root, read_tool_names=self._skill_read_tool_names)",
+            explanation: "已读取技能从原始 messages 中解析为结构化引用，保留名称与稳定路径。",
+          },
+          {
+            needle: '        updates["skill_context"] = skills',
+            explanation: "技能引用写入独立 state 字段，原 ToolMessage 被压缩后仍可重新构造上下文。",
+          },
+        ],
+        conclusion: "DurableContext 把委派与技能引用提取为结构化状态，使摘要不必永久复制完整旧消息。",
+      },
     },
     {
       id: "04-tool-output-budget",
@@ -98,6 +152,24 @@ outputs_path = _resolve_outputs_path(request)
 # _patch_result, which is offloaded to a worker thread below.
 sandbox = _resolve_sandbox(request)
 return await asyncio.to_thread(_patch_result, result, self._config, outputs_path, sandbox)`,
+      guide: {
+        question: "工具已经成功返回时，为什么结果仍可能在进入下一轮模型前被改写？",
+        focus: [
+          {
+            needle: "result = await handler(request)",
+            explanation: "Middleware 先让真实工具完整执行，预算规则不会限制工具生成原始产物的能力。",
+          },
+          {
+            needle: "if not _needs_budget(result, self._config):",
+            explanation: "只有结果超过当前预算策略时才进入外置或截断路径，小结果保持原样。",
+          },
+          {
+            needle: "return await asyncio.to_thread(_patch_result, result, self._config, outputs_path, sandbox)",
+            explanation: "需要处理的大结果在线程中改写其模型可见表示，避免阻塞事件循环。",
+          },
+        ],
+        conclusion: "ToolOutputBudget 保留工具的真实执行结果，只在工具与模型的接缝处缩小下一轮可见表示。",
+      },
     },
     {
       id: "04-memory-queue",
@@ -116,6 +188,24 @@ get_memory_manager().add(
 )
 
 return None`,
+      guide: {
+        question: "MemoryMiddleware 会自己判断哪些句子值得长期保存吗？",
+        focus: [
+          {
+            needle: "get_memory_manager().add(",
+            explanation: "Middleware 把捕获工作委托给当前 MemoryManager，而不是内置一套事实抽取规则。",
+          },
+          {
+            needle: "    messages,",
+            explanation: "提交对象是本轮原始消息，筛选用户输入与最终回答的责任留给后端。",
+          },
+          {
+            needle: "return None",
+            explanation: "Hook 不修改 Agent 最终状态；记忆提交与用户回答使用不同的完成路径。",
+          },
+        ],
+        conclusion: "MemoryMiddleware 只提交原始消息和身份信息，过滤、去重和持久化语义由选定后端负责。",
+      },
     },
   ],
   sections: [

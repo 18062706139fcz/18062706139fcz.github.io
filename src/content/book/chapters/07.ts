@@ -43,6 +43,24 @@ const chapter: BookChapter = {
     include_upload_tool: bool = True,
     app_config: AppConfig | None = None,
 ) -> list[BaseTool]:`,
+      guide: {
+        question: "一个 Tool 进入模型请求前，会受到哪些运行条件影响？",
+        focus: [
+          {
+            needle: "    groups: list[str] | None = None,",
+            explanation: "工具组可以收窄能力集合，不需要把整个部署的工具全部暴露给模型。",
+          },
+          {
+            needle: "    include_mcp: bool = True,",
+            explanation: "MCP 工具是否参与装配是显式选择，外部连接不会天然进入每次运行。",
+          },
+          {
+            needle: "    app_config: AppConfig | None = None,",
+            explanation: "最终列表依赖应用配置，工具发现与权限边界可以随部署策略变化。",
+          },
+        ],
+        conclusion: "get_available_tools 根据工具组、MCP 开关、模型和应用配置生成 BaseTool 列表，而不是返回固定全集。",
+      },
     },
     {
       id: "05-skill-frontmatter",
@@ -54,6 +72,24 @@ const chapter: BookChapter = {
 if not front_matter_match:
     return None
 front_matter_text = front_matter_match.group(1)`,
+      guide: {
+        question: "Skill 为什么需要严格的 frontmatter 边界，而不能把任意 Markdown 当成技能？",
+        focus: [
+          {
+            needle: 'front_matter_match = re.match(r"^---\\s*\\n(.*?)\\n---\\s*\\n?", content, re.DOTALL)',
+            explanation: "解析器只接受文档开头由分隔线包围的元数据块，入口格式具有确定边界。",
+          },
+          {
+            needle: "    return None",
+            explanation: "缺少合法 frontmatter 时解析直接失败，不会猜测名称或触发条件。",
+          },
+          {
+            needle: "front_matter_text = front_matter_match.group(1)",
+            explanation: "后续类型化解析只使用捕获的元数据区域，正文仍作为操作方法单独处理。",
+          },
+        ],
+        conclusion: "Skill 解析先验证稳定的元数据入口；不符合格式的 Markdown 不会被静默当成可发现技能。",
+      },
     },
     {
       id: "05-deferred-filter",
@@ -71,6 +107,24 @@ front_matter_text = front_matter_match.group(1)`,
     if len(active) < len(request.tools):
         logger.debug("Filtered %d deferred tool schema(s) from model binding", len(request.tools) - len(active))
     return request.override(tools=active)`,
+      guide: {
+        question: "Deferred Tool 在被发现之前，怎样避免完整 schema 占用模型上下文？",
+        focus: [
+          {
+            needle: "    hide = self._hidden(request.state)",
+            explanation: "过滤器根据当前 ThreadState 计算尚未提升的 deferred 工具名称。",
+          },
+          {
+            needle: '    active = [t for t in request.tools if getattr(t, "name", None) not in hide]',
+            explanation: "模型请求只保留常驻工具和已经提升的能力，其余 schema 暂时移除。",
+          },
+          {
+            needle: "    return request.override(tools=active)",
+            explanation: "过滤通过新的 ModelRequest 生效，不会删除运行时工具目录中的真实能力。",
+          },
+        ],
+        conclusion: "Deferred 发现改变的是本轮 provider 请求携带的 schema；工具仍存在于目录，提升后才能进入模型可见列表。",
+      },
     },
     {
       id: "05-tool-error",
@@ -87,6 +141,24 @@ except Exception as exc:
     logger.exception("Tool execution failed (sync): name=%s id=%s", request.tool_call.get("name"), request.tool_call.get("id"))
     return self._build_error_message(request, exc)
 return normalize_tool_result(self._maybe_stamp(result, request))`,
+      guide: {
+        question: "工具抛错后，哪些异常应继续控制图，哪些应变成模型可见结果？",
+        focus: [
+          {
+            needle: "except GraphBubbleUp:",
+            explanation: "LangGraph 控制信号被单独识别，不能包装成普通工具失败后继续循环。",
+          },
+          {
+            needle: "    return self._build_error_message(request, exc)",
+            explanation: "普通异常被转换为带 tool_call 关系的错误消息，模型下一轮可以修正。",
+          },
+          {
+            needle: "return normalize_tool_result(self._maybe_stamp(result, request))",
+            explanation: "成功结果也统一加元数据并标准化，让外层 Middleware 使用同一结果契约。",
+          },
+        ],
+        conclusion: "控制流异常继续上抛，普通异常返回错误 ToolMessage，正常结果则标准化；三种路径不能混成一个字符串。",
+      },
     },
   ],
   sections: [
