@@ -27,13 +27,17 @@ describe("chapter rich text", () => {
   });
 
   it("recognizes high-confidence code shapes without styling ordinary roles", () => {
-    const text = "assistant_id 写入 RunnableConfig.metadata，再由 worker 调用 read_file() 和 /runs/stream。";
+    const text =
+      "assistant_id 写入 RunnableConfig.metadata，再由 worker 调用 read_file()、agent.astream() 和 /runs/stream，生成 sales-review.md。";
     const html = renderToStaticMarkup(createElement(RichText, { text }));
 
     expect(html).toContain('<code class="book-inline-code">assistant_id</code>');
     expect(html).toContain('<code class="book-inline-code">RunnableConfig.metadata</code>');
     expect(html).toContain('<code class="book-inline-code">read_file()</code>');
+    expect(html).toContain('<code class="book-inline-code">agent.astream()</code>');
     expect(html).toContain('<code class="book-inline-code">/runs/stream</code>');
+    expect(html).toContain('<code class="book-inline-code">sales-review.md</code>');
+    expect(html).not.toContain('sales-<code class="book-inline-code">review.md</code>');
     expect(html).not.toContain('<code class="book-inline-code">worker</code>');
   });
 

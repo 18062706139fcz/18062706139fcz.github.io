@@ -12,7 +12,7 @@ type TextRange = {
 };
 
 const CODE_SHAPE =
-  /(?:\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*|[A-Za-z][A-Za-z0-9_]*\(\)|[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)/g;
+  /(?:\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*|[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)*\(\)|[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z][A-Za-z0-9_-]*)+|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)/g;
 
 export function inferCodeTerms(text: string) {
   return [...new Set(text.match(CODE_SHAPE) ?? [])].sort(
