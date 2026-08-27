@@ -93,13 +93,14 @@ describe("standalone DeerFlow Book content", () => {
   test("distinguishes implemented runtime behavior from compatibility stubs", () => {
     expect(chapterCopy("01")).not.toContain("拒绝、回滚、打断或排队");
     expect(chapterCopy("02")).not.toContain("enqueue 会把 Run 放进队列");
-    expect(chapterCopy("02")).not.toContain("checkpoint_id 会恢复指定检查点");
-    expect(chapterCopy("02")).not.toContain("after_seconds 会延迟执行");
-    expect(chapterCopy("02")).not.toContain("on_completion 会在结束后回调");
+    expect(chapterCopy("02")).not.toContain("checkpoint_id 已接入恢复逻辑");
+    expect(chapterCopy("02")).not.toContain("after_seconds 已接入延迟队列");
+    expect(chapterCopy("02")).not.toContain("on_completion 已接入结束回调");
     expect(chapterCopy("02")).toContain("enqueue");
     expect(chapterCopy("02")).toContain("尚未实现");
     expect(chapterCopy("02")).toContain("stream_subgraphs");
     expect(chapterCopy("02")).toContain("interrupt_before");
+    expect(chapterCopy("02")).toContain("当前 start_run 没有把它们接到执行路径");
     expect(chapterCopy("04")).not.toContain("每轮重新计算");
     expect(chapterCopy("04")).toContain("首次会话");
     expect(chapterCopy("08")).not.toContain("StreamBridge 可以是内存或 Redis");
