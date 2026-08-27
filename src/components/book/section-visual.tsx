@@ -21,7 +21,81 @@ export function SectionVisual({ visual }: { visual: BookSectionVisual }) {
       {visual.kind === "memory" ? <MemoryVisual /> : null}
       {visual.kind === "filesystem" ? <FilesystemVisual /> : null}
       {visual.kind === "runtime-facts" ? <RuntimeFactsVisual /> : null}
+      {visual.kind === "execution-flow" ? <ExecutionFlowVisual /> : null}
     </figure>
+  );
+}
+
+function ExecutionFlowVisual() {
+  const steps = [
+    {
+      stage: "Browser",
+      call: "thread.submit",
+      result: "input + config + context",
+      branches: ["附件已上传，只传路径与 metadata"],
+    },
+    {
+      stage: "Gateway",
+      call: "start_run",
+      result: "RunRecord + background task",
+      branches: ["SSE 只订阅这条 Run", "StreamBridge 传递实时事件"],
+    },
+    {
+      stage: "Worker",
+      call: "run_agent",
+      result: "RunnableConfig + RunContext",
+      branches: ["Checkpoint 提供图状态", "RunEventStore 接收持久事件"],
+    },
+    {
+      stage: "Assembly",
+      call: "agent_factory",
+      result: "model + tools + middleware + state",
+      branches: ["模式决定模型与工具", "Middleware 包住模型和工具调用"],
+    },
+    {
+      stage: "Agent loop",
+      call: "agent.astream",
+      result: "AIMessage ↔ ToolMessage",
+      branches: [
+        "Memory 在模型调用前召回",
+        "Sub-agent 通过 task 工具委派",
+        "Sandbox 在文件工具首次使用时取得",
+      ],
+    },
+    {
+      stage: "Delivery",
+      call: "present_files",
+      result: "ThreadState.artifacts",
+      branches: ["只有 outputs 中明确选中的文件会交付"],
+    },
+    {
+      stage: "Settlement",
+      call: "RunStatus.success",
+      result: "终态 + receipt + 可恢复结果",
+      branches: ["Checkpoint 留状态", "RunEventStore 留历史", "页面可重新查询 Artifact"],
+    },
+  ] as const;
+
+  return (
+    <ol className="book-execution-flow">
+      {steps.map((step, index) => (
+        <li key={step.call}>
+          <div className="book-execution-core">
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            <div>
+              <small>{step.stage}</small>
+              <code>{step.call}</code>
+              <p>{step.result}</p>
+            </div>
+          </div>
+          <ul aria-label={`${step.call} 的支撑机制`}>
+            {step.branches.map((branch) => (
+              <li key={branch}>{branch}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }
 

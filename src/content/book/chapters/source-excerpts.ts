@@ -128,6 +128,27 @@ return Command(
 )`,
   },
   {
+    id: "thread-submit",
+    language: "typescript",
+    label: "frontend/core/threads/hooks.ts · thread.submit",
+    sourceUrl: `${github}/frontend/src/core/threads/hooks.ts`,
+    code: `await thread.submit(
+  {
+    messages: buildThreadSubmitMessages({
+      text,
+      additionalKwargs: options?.additionalKwargs,
+      additionalInputMessages: options?.additionalInputMessages,
+      filesForSubmit,
+    }),
+  },
+  {
+    threadId: threadId,
+    // No streamSubgraphs: subtask progress arrives via root-namespace
+    // custom events, while subgraph frames would leak a delegated
+    // subagent's values/messages into the thread view (#4399).
+    streamResumable: true,`,
+  },
+  {
     id: "create-run",
     language: "python",
     label: "thread_runs.py · create_run",
@@ -161,6 +182,71 @@ return StreamingResponse(
         "Content-Location": f"/api/threads/{thread_id}/runs/{record.run_id}",
     },
 )`,
+  },
+  {
+    id: "start-run-worker",
+    language: "python",
+    label: "gateway/services.py · Run admission and worker task",
+    sourceUrl: `${github}/backend/app/gateway/services.py`,
+    code: `record = await run_mgr.create_or_reject(
+    thread_id,
+    body.assistant_id,
+    on_disconnect=disconnect,
+    metadata=body.metadata or {},
+    # Persist a secret-redacted copy of the config: the run record is
+    # written to runs.kwargs_json and echoed by the run API, so a
+    # request-scoped secret (#3861) must not ride along. The live
+    # config built above keeps the secrets for the actual run.
+    kwargs={"input": body.input, "config": redact_config_secrets(body.config)},
+    multitask_strategy=body.multitask_strategy,
+    model_name=model_name,
+    user_id=owner_user_id,
+    idempotency_key=idempotency_key,
+)
+
+if record.idempotency_reused:
+    return record
+
+worker = run_after_metadata(record)
+try:
+    # No await is allowed between durable admission and task
+    # attachment. Metadata setup runs inside the attached
+    # worker so a pending cancellation can bypass stalled
+    # thread-store IO and still reach run_agent's startup
+    # barrier / stream finalization.
+    record.task = asyncio.create_task(worker)`,
+  },
+  {
+    id: "run-agent-call",
+    language: "python",
+    label: "gateway/services.py · enter run_agent",
+    sourceUrl: `${github}/backend/app/gateway/services.py`,
+    code: `await run_agent(
+    bridge,
+    run_mgr,
+    record,
+    ctx=run_ctx,
+    agent_factory=agent_factory,
+    graph_input=graph_input,
+    config=config,
+    stream_modes=stream_modes,
+    stream_subgraphs=body.stream_subgraphs,
+    interrupt_before=body.interrupt_before,
+    interrupt_after=body.interrupt_after,
+)`,
+  },
+  {
+    id: "worker-agent-build",
+    language: "python",
+    label: "runtime/runs/worker.py · build agent graph",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/runtime/runs/worker.py`,
+    code: `agent_factory_kwargs: dict[str, Any] = {"config": initial_runnable_config}
+if ctx.app_config is not None and _agent_factory_supports_app_config(agent_factory):
+    agent_factory_kwargs["app_config"] = ctx.app_config
+from deerflow.extensions import bind_agent_build_extensions
+
+with bind_agent_build_extensions(extensions):
+    agent = _agent_graph(agent_factory(**agent_factory_kwargs))`,
   },
   {
     id: "agent-stream",
@@ -365,6 +451,22 @@ state: dict[str, Any] = {
     progress_reporter: Callable[[dict], Awaitable[None]] | None = None,
     progress_flush_interval: float = 5.0,
 ):`,
+  },
+  {
+    id: "run-success",
+    language: "python",
+    label: "runtime/runs/worker.py · settle Run status",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/runtime/runs/worker.py`,
+    code: `delivery_error = _delivery_error(delivery_content)
+cancel_action = await run_manager.set_status_if_not_cancelled(
+    run_id,
+    RunStatus.error if delivery_error else RunStatus.success,
+    error=delivery_error,
+    stop_reason=stop_reason,
+    **terminal_status_kwargs,
+)
+if cancel_action is not None:
+    await _finish_cancellation(cancel_action)`,
   },
   {
     id: "checkpointer",

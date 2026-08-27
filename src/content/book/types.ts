@@ -35,9 +35,24 @@ export type BookSectionVisual = {
     | "middleware"
     | "memory"
     | "filesystem"
-    | "runtime-facts";
+    | "runtime-facts"
+    | "execution-flow";
   title: string;
   caption: string;
+};
+
+export type BookFlowAnchor = {
+  kind: "core" | "inside" | "branch" | "recap";
+  label: string;
+  call: string;
+};
+
+export type BookCoreCallNode = {
+  depth: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  file: string;
+  call: string;
+  result: string;
+  sectionId: string;
 };
 
 type BookSectionBase = {
@@ -52,6 +67,8 @@ type BookSectionBase = {
   aside?: boolean;
   visual?: BookSectionVisual;
   visualAfterSnippet?: boolean;
+  flow?: BookFlowAnchor;
+  showCoreCallStack?: boolean;
 };
 
 export type BookSection =
@@ -78,4 +95,5 @@ export type BookChapter = {
   proseTerms: string[];
   snippets: BookSnippet[];
   sections: BookSection[];
+  coreCallStack?: BookCoreCallNode[];
 };

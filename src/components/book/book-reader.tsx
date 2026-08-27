@@ -12,6 +12,7 @@ import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
 import { CodeExcerpt } from "./code-excerpt";
 import { CommandTrace } from "./command-trace";
+import { CoreCallStack } from "./core-call-stack";
 import { RichText } from "./rich-text";
 import { SectionVisual } from "./section-visual";
 import { SystemMap } from "./system-map";
@@ -147,12 +148,28 @@ export function BookReader({
                 : [];
               return (
                 <section
-                  className={section.aside ? "book-section-aside" : undefined}
+                  className={[
+                    section.aside ? "book-section-aside" : "",
+                    section.flow ? `book-flow-section is-${section.flow.kind}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                   id={section.id}
                   key={section.id}
                 >
-                  {section.eyebrow ? <span className="book-eyebrow">{section.eyebrow}</span> : null}
+                  {section.flow ? (
+                    <div className={`book-flow-anchor is-${section.flow.kind}`}>
+                      <span>{section.flow.label}</span>
+                      <code>{section.flow.call}</code>
+                    </div>
+                  ) : null}
+                  {section.eyebrow && !section.flow ? (
+                    <span className="book-eyebrow">{section.eyebrow}</span>
+                  ) : null}
                   {section.level === 3 ? <h3>{section.title}</h3> : <h2>{section.title}</h2>}
+                  {section.showCoreCallStack && chapter.coreCallStack ? (
+                    <CoreCallStack nodes={chapter.coreCallStack} />
+                  ) : null}
                   {leadParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-lead-${paragraphIndex}`}>
                       <RichText

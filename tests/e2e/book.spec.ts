@@ -54,9 +54,16 @@ test.describe("three-chapter DeerFlow Book", () => {
       "present_files",
       "sales-review.md",
     ];
-    const positions = terms.map((term) => article.indexOf(term));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+    expect(terms.every((term) => article.includes(term))).toBe(true);
+    await expect(page.locator(".book-flow-anchor.is-core code")).toHaveText([
+      "thread.submit",
+      "stream_run → start_run",
+      "create_or_reject → create_task",
+      "run_agent",
+      "agent.astream",
+      "present_files",
+      "set_status_if_not_cancelled",
+    ]);
 
     for (const concept of [
       "Middleware",
@@ -73,17 +80,36 @@ test.describe("three-chapter DeerFlow Book", () => {
     }
   });
 
+  test("shows the real core call stack and attaches details to it", async ({ page }) => {
+    await page.goto("/chapter/02");
+
+    const stack = page.locator(".book-core-call-stack");
+    await expect(stack).toBeVisible();
+    await expect(stack.locator("li")).toHaveCount(9);
+    await expect(stack.locator("li").first()).toContainText("thread.submit");
+    await expect(stack.locator("li").last()).toContainText("RunStatus.success");
+    await expect(stack.getByRole("link", { name: /agent\.astream/ })).toHaveAttribute(
+      "href",
+      "#model-tool-loop",
+    );
+
+    await expect(page.locator(".book-flow-anchor.is-core").first()).toContainText("主链");
+    await expect(page.locator(".book-flow-anchor.is-branch").first()).toContainText("挂在");
+  });
+
   test("embeds plain source evidence between connected prose", async ({ page }) => {
     await page.goto("/chapter/02");
 
     await expect(page.locator(".book-source-reading")).toHaveCount(18);
     await expect(page.locator(".book-source-guide, .book-source-conclusion")).toHaveCount(0);
 
-    const section = page.locator("#create-managed-run");
+    const section = page.locator("#admit-run-worker");
     const source = section.locator(".book-source-reading");
-    await expect(source.locator("xpath=preceding-sibling::*[1]")).toContainText("run_id");
-    await expect(source.locator("xpath=following-sibling::*[1]")).toContainText("create_run");
-    await expect(source.getByRole("link", { name: /thread_runs\.py.*源码/ })).toHaveAttribute(
+    await expect(source.locator("xpath=preceding-sibling::*[1]")).toContainText(
+      "asyncio.create_task",
+    );
+    await expect(source.locator("xpath=following-sibling::*[1]")).toContainText("create_or_reject");
+    await expect(source.getByRole("link", { name: /services\.py.*源码/ })).toHaveAttribute(
       "href",
       /blob\/a94b2d88973d9b16ca1e562061fbb7e38c957820/,
     );
@@ -117,7 +143,7 @@ test.describe("three-chapter DeerFlow Book", () => {
   }) => {
     await page.goto("/chapter/02");
 
-    const link = page.getByRole("link", { name: /Middleware 为什么有顺序/ });
+    const link = page.getByRole("link", { name: /Middleware 包在 agent\.astream/ });
     await expect(link).toHaveClass(/is-nested/);
     await expect(link).toHaveClass(/is-aside/);
     await link.click();
@@ -134,7 +160,7 @@ test.describe("three-chapter DeerFlow Book", () => {
     await expect(link).toHaveClass(/is-active/);
     const activeColor = await link.evaluate((node) => getComputedStyle(node).color);
     const inactiveAsideColor = await page
-      .getByRole("link", { name: /上下文太长时/ })
+      .getByRole("link", { name: /消息过长时/ })
       .evaluate((node) => getComputedStyle(node).color);
     expect(activeColor).not.toBe(inactiveAsideColor);
   });
@@ -143,7 +169,11 @@ test.describe("three-chapter DeerFlow Book", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/chapter/02");
 
-    await expect(page.getByRole("figure", { name: "同一条任务的四个阶段" })).toBeVisible();
+    const fullFlow = page.getByRole("figure", {
+      name: "一次 DeerFlow 任务的完整执行流程",
+    });
+    await expect(fullFlow).toBeVisible();
+    await expect(fullFlow.locator(".book-execution-flow > li")).toHaveCount(7);
     await expect(page.locator("#middleware-order-aside")).toHaveClass(/book-section-aside/);
     const dimensions = await page.evaluate(() => ({
       clientWidth: document.documentElement.clientWidth,
@@ -220,8 +250,11 @@ test.describe("three-chapter DeerFlow Book", () => {
     });
     await page.goto("/chapter/02");
 
-    await expect(page.getByTestId("pinned-code")).toContainText("worker.py");
-    await page.getByRole("button", { name: /复制.*create_run.*源码/ }).click();
+    await expect(page.getByTestId("pinned-code")).toContainText("hooks.ts");
+    await page
+      .locator("#submit-input")
+      .getByRole("button", { name: /复制.*thread\.submit.*源码/ })
+      .click();
     await expect(page.getByRole("button", { name: "源码已复制" })).toBeVisible();
 
     await page.getByRole("button", { name: "切换为浅色模式" }).click();

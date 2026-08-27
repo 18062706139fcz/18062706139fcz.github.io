@@ -91,14 +91,14 @@ const lightTheme = {
 };
 
 const highlighterPromise = createHighlighter({
-  langs: ["python"],
+  langs: ["python", "typescript"],
   themes: [darkTheme, lightTheme],
 });
 
 export async function highlightCode(code: string, language: string): Promise<string> {
   const highlighter = await highlighterPromise;
   return highlighter.codeToHtml(code, {
-    lang: language === "python" ? "python" : "text",
+    lang: language === "python" || language === "typescript" ? language : "text",
     themes: {
       light: lightTheme.name,
       dark: darkTheme.name,

@@ -139,6 +139,49 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
   });
 
+  test("anchors Chapter 02 in the real core source call chain", () => {
+    const chapter = getChapter("02")!;
+    const expectedCoreSnippets = [
+      "thread-submit",
+      "stream-endpoint",
+      "start-run-worker",
+      "run-agent-call",
+      "worker-agent-build",
+      "agent-stream",
+      "artifact-update",
+      "run-success",
+    ];
+    const positions = expectedCoreSnippets.map((snippetId) =>
+      chapter.sections.findIndex((section) => section.snippetId === snippetId),
+    );
+
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((left, right) => left - right));
+
+    const flowChapter = chapter as typeof chapter & {
+      coreCallStack?: Array<{ call: string; file: string; sectionId: string }>;
+    };
+    expect(flowChapter.coreCallStack?.map((node) => node.call)).toEqual([
+      "thread.submit(...)",
+      "start_run(...)",
+      "create_or_reject(...)",
+      "asyncio.create_task(worker)",
+      "run_agent(...)",
+      "agent_factory(...)",
+      "agent.astream(...)",
+      "present_files(...)",
+      "set_status_if_not_cancelled(..., RunStatus.success)",
+    ]);
+    expect(flowChapter.coreCallStack?.every((node) => node.file.includes("/"))).toBe(true);
+
+    for (const section of chapter.sections) {
+      const flowSection = section as typeof section & { flow?: { kind: string; call: string } };
+      expect(flowSection.flow, section.id).toBeDefined();
+      expect(["core", "inside", "branch", "recap"], section.id).toContain(flowSection.flow?.kind);
+      expect(flowSection.flow?.call.trim(), section.id).not.toBe("");
+    }
+  });
+
   test("places Memory capture at the real Agent lifecycle boundary", () => {
     const chapter = getChapter("02")!;
     const sectionIds = chapter.sections.map((section) => section.id);
