@@ -132,6 +132,48 @@ describe("standalone DeerFlow Book content", () => {
     }
   });
 
+  test("connects every source excerpt to a question, exact observations, and a conclusion", () => {
+    const snippets = chapters.flatMap((chapter) => chapter.snippets);
+    expect(snippets).toHaveLength(45);
+
+    for (const snippet of snippets) {
+      const guide = (
+        snippet as typeof snippet & {
+          guide?: {
+            question: string;
+            focus: Array<{ needle: string; explanation: string }>;
+            conclusion: string;
+          };
+        }
+      ).guide;
+
+      expect(guide, snippet.id).toBeDefined();
+      expect(guide?.question.endsWith("？"), snippet.id).toBe(true);
+      expect(guide?.conclusion.length, snippet.id).toBeGreaterThanOrEqual(16);
+      expect(guide?.focus.length, snippet.id).toBeGreaterThanOrEqual(1);
+      expect(guide?.focus.length, snippet.id).toBeLessThanOrEqual(3);
+
+      for (const item of guide?.focus ?? []) {
+        expect(item.needle, snippet.id).not.toContain("\n");
+        expect(snippet.code.split(item.needle), snippet.id).toHaveLength(2);
+        expect(item.explanation.length, snippet.id).toBeGreaterThanOrEqual(12);
+      }
+    }
+  });
+
+  test("declares exact inline-code terms for every chapter", () => {
+    for (const chapter of chapters) {
+      const terms = (chapter as typeof chapter & { proseTerms?: string[] }).proseTerms ?? [];
+      const copy = chapter.sections
+        .flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])])
+        .join("\n");
+
+      expect(terms.length, chapter.slug).toBeGreaterThanOrEqual(8);
+      expect(new Set(terms).size, chapter.slug).toBe(terms.length);
+      for (const term of terms) expect(copy, `${chapter.slug}: ${term}`).toContain(term);
+    }
+  });
+
   test("uses a shared example without repeating a generated prose template", () => {
     const bannedPhrases = ["检查你是否真的懂了", "先给答案", "代码卡不是装饰", "一团雾", "魔法般"];
 

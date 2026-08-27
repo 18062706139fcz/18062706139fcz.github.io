@@ -152,6 +152,47 @@ test.describe("standalone DeerFlow Book", () => {
     expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
   });
 
+  test("connects prose claims to exact source lines", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("deerflow-book-theme", "dark");
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/chapter/02");
+
+    const section = page.locator("#browser-submit");
+    const sourceReading = section.locator(".book-source-reading");
+    await expect(sourceReading.getByRole("region", { name: "源码阅读提示" })).toBeVisible();
+    await expect(sourceReading.locator(".book-source-guide li")).toHaveCount(2);
+    await expect(sourceReading.locator(".book-source-guide li").first()).toContainText(/^L\d+/);
+    await expect(sourceReading.locator(".book-source-conclusion")).toContainText("从代码得到");
+
+    const firstLineNumber = await sourceReading
+      .locator(".book-code .line")
+      .first()
+      .evaluate((line) => getComputedStyle(line, "::before").content);
+    expect(firstLineNumber).not.toBe("none");
+    expect(firstLineNumber).not.toBe('""');
+
+    const firstParagraph = section.locator(":scope > p").first();
+    await expect(firstParagraph.locator("code.book-inline-code")).not.toHaveCount(0);
+    await expect(firstParagraph).toContainText(
+      "上一章的 sales-notes.pdf 已经成为线程附件。用户点击发送，请求生成 /mnt/user-data/outputs/sales-review.md。",
+    );
+
+    const typography = await section.evaluate((node) => ({
+      heading: getComputedStyle(node.querySelector("h2")!).fontFamily,
+      paragraph: getComputedStyle(node.querySelector(":scope > p")!).fontFamily,
+    }));
+    expect(typography.heading).toMatch(/Songti|Noto Serif|Georgia/);
+    expect(typography.paragraph).not.toMatch(/^"?Songti SC/);
+
+    const dimensions = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+  });
+
   test("renders an accessible four-step concept diagram", async ({ page }) => {
     await page.goto("/chapter/05");
 
