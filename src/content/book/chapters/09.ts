@@ -130,7 +130,7 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "DeerFlow 把边界分成两层：Sandbox 抽象命令和文件操作，SandboxProvider 抽象 acquire、get、release 与 shutdown。开发环境可以使用本地实现，完整部署可以使用 Docker/AIO 或远程提供方。Agent 与工具依赖统一接口，不把容器命令写进业务循环。",
         "Provider 以 thread_id 为主要租用键。相同线程的多个 Run 可以复用工作目录，子 Agent 也能通过共享 SandboxState 访问父任务文件。不同线程则获得不同边界，避免临时文件和命令进程互相污染。",
         "抽象并不消除实现差异。Local Provider 在宿主目录执行，并不等于容器隔离；AIO Provider 才把运行放进相应环境。面向不可信输入时不能因为类名叫 Sandbox 就推断拥有强隔离，必须检查实际 provider、权限和部署方式。",
-        "Sandbox 接口片段只定义 id 与 execute_command 等能力。输入是受控命令或文件操作，输出是结果；真正实现由 provider 提供。下一位消费者通常是工具节点，模型只接收 ToolMessage，不应看到宿主绝对路径。",
+        "Sandbox 接口定义 id、execute_command 等最小能力，具体实现由 provider 提供。工具节点调用这些接口并把结果转换为 ToolMessage；模型不需要知道宿主机的绝对路径。",
         "工具层不需要知道当前实现，却必须尊重它的能力声明。某些 provider 支持后台进程、端口映射或异步文件 API，另一些只提供基本命令。统一最小契约，让可选能力显式探测，比假设所有环境等价更可靠。",
       ],
       snippetId: "07-sandbox-interface",
@@ -141,7 +141,7 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
       eyebrow: "生命周期",
       paragraphs: [
         "ThreadData 为同一用户与 thread_id 解析 workspace、uploads 和 outputs。uploads 放用户输入，workspace 放 Agent 中间工作，outputs 只放准备交付的文件。模型使用 /mnt/user-data/... 虚拟路径，底层路径服务再映射到当前用户和线程的真实目录。",
-        "SandboxMiddleware 默认 lazy_init。一次纯问答如果从未调用文件或命令工具，就不创建环境。首次真正需要 Sandbox 时，工具或中间件根据 thread_id 获取 sandbox_id，并写回可 checkpoint 的状态。片段的下一位消费者是 provider.get 或具体文件、命令工具。",
+        "SandboxMiddleware 默认启用 lazy_init。纯问答不会创建环境；首次调用文件或命令工具时，系统根据 thread_id 获取 sandbox_id，并将其写入可 checkpoint 的状态。后续工具通过 provider.get 和 sandbox_id 取得环境。",
         "如果配置关闭 lazy init，中间件在 before_agent 阶段提前获取。这适合确定每次都要访问工作目录、且希望隐藏首次工具延迟的场景。同步和异步路径分别调用 provider.acquire 与 acquire_async，避免阻塞 Gateway 事件循环。",
         "SandboxState 只保存 sandbox_id。Provider 客户端、锁和进程句柄留在服务层，需要时根据 id 查找。这个边界让 checkpoint 可序列化，但能否由新 worker 重新连接，仍取决于具体 provider 是否共享相同环境，不能从 sandbox_id 字段自动推断。",
         "生命周期的难点是复用与回收平衡。中间件在 Agent 结束时调用 release，但 release 的实际语义由 provider 决定：本地实现可以保留缓存，AIO 实现可以把容器放回 warm pool，应用关闭时再由 shutdown 统一清理。调用方不应把 release 等同于立即删除工作区。",
@@ -153,7 +153,7 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
       title: "present_files 如何更新 ThreadState",
       eyebrow: "Artifact 登记",
       paragraphs: [
-        "调用 present_files 前：outputs 目录含 sales-review.md，messages 里有 write_file 成功结果，但 artifacts=[]。调用时，工具先把输入规范成 outputs 虚拟路径；成功后返回 Command(update={artifacts:[路径], messages:[成功 ToolMessage]})。reducer 合并去重，下一位消费者既有父 Agent，也有读取 thread.values 的前端。",
+        "调用 present_files 前，outputs 已有 sales-review.md，messages 也包含 write_file 的成功结果，但 artifacts 仍为空。present_files 将路径规范化后返回 Command，同时更新 artifacts 和 ToolMessage。reducer 合并去重；父 Agent 读取消息，前端读取 thread.values.artifacts。",
         "Prompt 和工具统一使用 /mnt/user-data/uploads、/mnt/user-data/workspace 与 /mnt/user-data/outputs 等虚拟路径。模型不应该知道宿主机绝对路径，也不能通过 ../../ 逃出允许根目录。路径解析发生在工具或路径服务层，先规范化，再验证授权范围。",
         "虚拟路径还让部署可迁移。同一技能可以在本地、Docker 与远程 Sandbox 中使用相同命令，不必把每台机器目录写进 SKILL.md。Provider 负责挂载和映射，Artifact 层负责把内部文件转换成可下载资源。",
         "present_files 还额外要求文件位于 outputs。传入 uploads/sales-notes.pdf 或 workspace/notes.md 会得到错误 ToolMessage，而不是把输入资料或临时文件展示出去。这条路径约束由代码执行，不依赖模型记住提示。",

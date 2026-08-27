@@ -19,16 +19,16 @@ const chapter: BookChapter = {
   diagram: {
     title: "Middleware 介入一次 Run 的四个位置",
     caption:
-      "同一条用户消息先获得运行现场，再被整理成模型输入；工具调用经过检查和包装，最终回答还要完成结算。",
+      "同一条用户消息先关联运行环境，再被整理成模型输入；工具调用经过检查和包装，最终回答还要完成结算。",
     kind: "flow",
     steps: [
-      { label: "准备现场", detail: "线程目录、上传文件与 Sandbox 可用" },
+      { label: "准备环境", detail: "线程目录、上传文件与 Sandbox 可用" },
       { label: "塑造输入", detail: "日期、记忆、技能、摘要进入本轮请求" },
       { label: "约束动作", detail: "授权、审计、预算与错误处理包住工具" },
       { label: "可靠收尾", detail: "终态、安全、澄清与记忆写入完成" },
     ],
   },
-  map: ["准备运行现场", "构造模型请求", "包住工具执行", "结算最终状态"],
+  map: ["准备运行环境", "构造模型请求", "包装工具调用", "结算最终状态"],
   englishMap: ["Thread hooks", "Model wrappers", "Tool wrappers", "Terminal tail"],
   snippets: [
     {
@@ -135,7 +135,7 @@ middlewares.append(ClarificationMiddleware())`,
       eyebrow: "调用边界",
       visual: {
         kind: "middleware",
-        title: "Middleware 怎样包住模型与工具",
+        title: "Middleware 如何包装模型与工具调用",
         caption:
           "生命周期 Hook、模型 wrapper 与工具 wrapper 不是一条简单直线；尤其 after_model 会按注册顺序逆序收尾。",
       },
@@ -159,7 +159,7 @@ middlewares.append(ClarificationMiddleware())`,
         "第三类包住工具执行。授权与 Guardrail 可以在调用前拒绝请求；SandboxAudit 记录风险动作；ReadBeforeWrite 检查目标文件是否已经读取；ToolProgress 更新阶段状态；ToolErrorHandling 把可恢复异常转换为 ToolMessage；ToolReceipt 保存执行收据。",
         "第四类限制循环和成本。SubagentLimit 限制并行与总委派量，LoopDetection 识别没有进展的重复调用，TokenBudget 限制一次 Run 的 token 消耗，TokenUsage 记录实际用量。",
         "第五组可靠收尾。TerminalResponse 处理工具后空回答，ModelLength 记录输出被截断，SafetyFinishReason 清除安全终止时不应执行的 tool call，ClarificationMiddleware 把 ask_clarification 变成人类输入中断；MemoryMiddleware 则在 Agent 结束后把值得处理的对话交给记忆后端。",
-        "源码片段显示基础链和 Lead 专属链是两段装配。DynamicContext 被追加在公共 runtime middlewares 之后，并不意味着它承担上传、Sandbox 或全部工具绑定。每个组件只拥有自己的边界，组合后的顺序才形成完整行为。",
+        "基础链和 Lead 专属链分两段装配。DynamicContext 追加在公共 runtime middlewares 之后，只负责自己的 Context 注入；上传、Sandbox 和工具绑定由其他组件处理。最终行为由整条链的组合顺序决定。",
       ],
       snippetId: "04-context-assembly",
     },

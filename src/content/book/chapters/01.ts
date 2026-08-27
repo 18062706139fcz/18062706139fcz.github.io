@@ -161,7 +161,7 @@ class RunContext:
       paragraphs: [
         "发送前，浏览器手里只有目标文本、附件引用和一个 thread_id。Run 创建后，运行层多出 run_id、pending 或 running 状态、配置与元数据。Agent 工作时，图状态继续增加 AIMessage、ToolMessage、待办和 Artifact 列表。报告写完后，outputs 目录里才出现 sales-review.md，Run 最终进入终态。",
         "四类状态回答不同问题：Thread 标识持续对话；RunRecord 记录一次执行的所有者、时间和状态；ThreadState 保存图继续计算所需的数据；Artifact 列出已经交付的输出。它们通过标识符关联，但并非同一份记录。",
-        "RunContext 代码又展示另一类信息：checkpointer、store、event_store、thread_store 和 app_config 被打包成一次运行的基础设施依赖。它不是模型看到的聊天内容，也不是 RunRecord 的状态字段，而是 worker 执行时需要使用的服务集合。下一位消费者是 run_agent 及它创建的 Agent 图。",
+        "RunContext 把 checkpointer、store、event_store、thread_store 和 app_config 组合为一次运行所需的基础设施依赖。它供 run_agent 和 Agent 图使用，不会进入模型消息，也不属于 RunRecord 的状态字段。",
         "判断一份数据属于哪一层，可以检查三个问题：由谁写入、保存多久、由谁读取。RunContext 供执行代码使用，ThreadState 供图节点使用，消息供模型使用，RunRecord 供管理接口使用。",
       ],
       snippetId: "01-run-context",

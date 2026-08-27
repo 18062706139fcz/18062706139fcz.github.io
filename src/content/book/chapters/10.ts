@@ -146,7 +146,7 @@ if config.type == "redis":
         "Checkpoint 保存图状态；RunRecord 保存管理状态、owner_worker_id 和 lease_expires_at；RunEventStore 保存可查询的消息和 trace 事件；StreamBridge 服务 SSE 消费者。run_id 负责关联这些记录，但不会让它们自动保持一致。",
         "Checkpoint 包含消息、待办、SandboxState、artifacts 等可序列化 ThreadState。RunStore 中的记录包含 run_id、状态、时间、统计和最终摘要。RunJournal 把运行中观察到的内容整理后写入 RunEventStore，并可定期报告进度。StreamBridge 则把当前 chunk 交给订阅者。",
         "如果只有 checkpoint，系统知道图走到哪里，却无法快速列出一次 Run 的管理状态；如果只有 RunRecord，知道 success 或 error，却无法还原模型上下文；如果只有事件流，界面能回看过程，却不能继续 LangGraph 状态。",
-        "RunJournal 片段的输入是 run_id、thread_id、event_store 和 flush 配置，输出不是图状态，而是一批可查询事件与统计。下一位消费者是事件查询、进度同步或调试工具。它和向浏览器实时推送的 bridge 使用场景不同，即使二者内容有关联。",
+        "RunJournal 使用 run_id、thread_id、event_store 和 flush 配置，将运行观察写成可查询事件与统计。事件查询、进度同步和调试工具读取这些记录；浏览器实时推送则通过 StreamBridge 完成。",
         "排查时分别回答四个问题：Checkpoint 保存了哪些图状态，RunRecord 由谁持有以及最后状态是什么，RunEventStore 留下了哪些历史，StreamBridge 当前还能重放哪些事件。随后再检查 owner 是否续租、peer 是否完成对账。",
       ],
       snippetId: "08-run-journal",

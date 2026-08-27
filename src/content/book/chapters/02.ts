@@ -143,7 +143,7 @@ async def put(
       paragraphs: [
         "创建前可以把数据想成三块：input.messages 里有“请分析 sales-notes.pdf”的 HumanMessage；config 里有 configurable.thread_id 等图配置；context 里有模型、模式、思考和子 Agent 开关。它们描述“想让 Agent 如何工作”，但还没有任何 run_id。",
         "start_run 成功后，多出一条 RunRecord：它把新 run_id 关联到 thread_id，状态进入 pending 或 running，并保存这次运行的配置摘要。RunManager 的内存表里还会关联 task 与 abort_event。流式路由拿到 record 后，才让 sse_consumer 订阅 bridge；因此 SSE 连接追踪的是已经存在的 Run，而不是边读 socket 边临时猜身份。",
-        "worker 接手后，run_agent 创建 runtime context、Lead Agent 和 runnable_config，再调用 agent.astream。代码片段中每个 chunk 先检查 abort_event，然后被序列化并发布到 bridge。chunk 的下一位消费者是 SSE；与此同时 journal 和事件存储会记录另一类可查询事实，第 8 章会把两条通道分开。",
+        "worker 接手后，run_agent 创建 runtime context、Lead Agent 和 runnable_config，再调用 agent.astream。每个 chunk 发布前都会检查 abort_event，然后序列化到 bridge 供 SSE 消费；journal 和事件存储则负责保存可查询的运行历史。",
         "到了报告生成阶段，图状态可能出现 ToolMessage 和 artifacts，但 RunRecord 不会因此变成整份 ThreadState。RunRecord 只需要保存管理状态和摘要；图的细粒度消息由 checkpoint 体系管理；事件由事件存储或 StreamBridge 管理。不同数据分开，查询“有哪些 Run”才不必加载全部模型上下文。",
         "各字段进入不同位置：input.messages 形成 graph_input，config 形成 RunnableConfig，context 提供运行时选择；metadata 既进入 RunRecord，也由 build_run_config 合并到 RunnableConfig.metadata；stream_mode 决定 astream 的 chunk 类型。HTTP body 不会作为一个整体发送给模型。",
         "实际顺序是：Gateway 接收请求，完成鉴权和参数整理，保存 RunRecord，再调用 create_task 安排 run_agent。协程在事件循环后续调度中开始执行，SSE consumer 此时已经可以按 run_id 等待事件。后续错误都应结算到这条 Run。",

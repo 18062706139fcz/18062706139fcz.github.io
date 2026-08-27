@@ -13,6 +13,7 @@
 ### Task 1: Add an editorial regression test
 
 **Files:**
+
 - Modify: `tests/unit/book-content.test.ts`
 
 - [ ] **Step 1: Replace the test that enforces the old chapter template**
@@ -21,13 +22,7 @@ Replace `uses one teaching task and a complete reader-first teaching sequence` w
 
 ```ts
 test("uses a shared example without repeating a generated prose template", () => {
-  const bannedPhrases = [
-    "检查你是否真的懂了",
-    "先给答案",
-    "代码卡不是装饰",
-    "一团雾",
-    "魔法般",
-  ];
+  const bannedPhrases = ["检查你是否真的懂了", "先给答案", "代码卡不是装饰", "一团雾", "魔法般"];
 
   for (const chapter of chapters) {
     const copy = chapterCopy(chapter.slug);
@@ -59,6 +54,7 @@ git commit -m "test: reject templated book prose"
 ### Task 2: Rewrite the system and runtime foundation chapters
 
 **Files:**
+
 - Modify: `src/content/book/chapters/01.ts`
 - Modify: `src/content/book/chapters/02.ts`
 - Modify: `src/content/book/chapters/03.ts`
@@ -100,6 +96,7 @@ git commit -m "content: rewrite runtime foundation chapters"
 ### Task 3: Rewrite Middleware, Context, and Memory
 
 **Files:**
+
 - Modify: `src/content/book/chapters/04.ts`
 - Modify: `src/content/book/chapters/05.ts`
 - Modify: `src/content/book/chapters/06.ts`
@@ -130,6 +127,7 @@ git commit -m "content: rewrite middleware context and memory chapters"
 ### Task 4: Rewrite capabilities, delegation, files, and long-running state
 
 **Files:**
+
 - Modify: `src/content/book/chapters/07.ts`
 - Modify: `src/content/book/chapters/08.ts`
 - Modify: `src/content/book/chapters/09.ts`
@@ -165,6 +163,7 @@ git commit -m "content: rewrite extension and operations chapters"
 ### Task 5: Update browser assertions for the edited headings
 
 **Files:**
+
 - Modify: `tests/e2e/book.spec.ts`
 
 - [ ] **Step 1: Update only assertions tied to reader-facing text**
@@ -193,6 +192,7 @@ git commit -m "test: align browser checks with edited copy"
 ### Task 6: Final editorial and technical verification
 
 **Files:**
+
 - Modify if needed: `src/content/book/chapters/*.ts`
 
 - [ ] **Step 1: Scan for banned and overused phrasing**

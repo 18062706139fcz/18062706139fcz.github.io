@@ -11,7 +11,7 @@ test.describe("standalone DeerFlow Book", () => {
       await page.locator("html").evaluate((node) => getComputedStyle(node).scrollBehavior),
     ).toBe("smooth");
 
-    await page.getByRole("link", { name: /五组职责/ }).click();
+    await page.getByRole("link", { name: /五类 Middleware 职责/ }).click();
     await expect(page).toHaveURL(/#five-groups-one-run$/);
     await expect
       .poll(() =>
@@ -38,7 +38,7 @@ test.describe("standalone DeerFlow Book", () => {
       ["01", "从教学命令到 DeerFlow 运行边界"],
       ["02", "一条 Run 的创建与事件返回时序"],
       ["03", "模型与工具怎样形成一轮又一轮"],
-      ["04", "Middleware 怎样包住模型与工具"],
+      ["04", "Middleware 如何包装模型与工具调用"],
       ["06", "长期记忆的召回与捕获是两条路"],
       ["09", "一个线程里的三类文件空间"],
       ["10", "同一个 run_id 周围的四份事实"],
@@ -62,7 +62,7 @@ test.describe("standalone DeerFlow Book", () => {
     const trace = page.getByRole("region", { name: "本章命令追踪" });
     await expect(trace).toBeVisible();
     await expect(trace).toContainText("deerflow --thread sales-review --mode ultra");
-    await expect(trace).toContainText("教学缩写，不是 DeerFlow 已发布的 CLI");
+    await expect(trace).toContainText("这是贯穿全书的教学写法，并非 DeerFlow 提供的 CLI");
     await expect(page.locator("#chapter-article")).toContainText(
       "thread.submit → POST /runs/stream → start_run → run_agent → agent.astream",
     );
@@ -73,7 +73,7 @@ test.describe("standalone DeerFlow Book", () => {
     await expect(page.getByRole("heading", { name: "读懂 DeerFlow" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "十章，拆开同一条命令" })).toBeVisible();
     await expect(page.locator("[data-book-chapter]")).toHaveCount(10);
-    await expect(page.getByRole("link", { name: /这条命令如何变成一次 Run/ })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: /请求如何创建并启动一条 Run/ })).toHaveAttribute(
       "href",
       "/chapter/02/",
     );
@@ -81,13 +81,15 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("puts Middleware and Memory in the main learning path", async ({ page }) => {
     await page.goto("/chapter/04");
-    await expect(page.getByRole("heading", { name: "--mode ultra 怎样改变每一步" })).toBeVisible();
-    await expect(page.getByRole("figure", { name: "一条 Run 穿过四类控制关卡" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Middleware 如何控制 Agent 的每一步" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("figure", { name: "Middleware 介入一次 Run 的四个位置" }),
+    ).toBeVisible();
 
     await page.goto("/chapter/06");
-    await expect(
-      page.getByRole("heading", { name: "第二次执行时，Memory 记得什么" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "DeerFlow 如何读写长期 Memory" })).toBeVisible();
     await expect(page.getByText("06 / 10", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("link", { name: /查看.*openviking_manager\.py.*源码/ }),
@@ -112,8 +114,8 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("renders a complete chapter route", async ({ page }) => {
     await page.goto("/chapter/02");
-    await expect(page.getByRole("heading", { name: "这条命令如何变成一次 Run" })).toBeVisible();
-    await expect(page.getByText("按下回车以后，先登记工作，再启动 Agent")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "请求如何创建并启动一条 Run" })).toBeVisible();
+    await expect(page.getByText("Gateway 先保存运行记录，再由 Worker 执行 Agent")).toBeVisible();
 
     const tokenColors = await page
       .locator(".book-code .shiki span[style]")
@@ -133,9 +135,9 @@ test.describe("standalone DeerFlow Book", () => {
 
   test("renders loop and layered concept diagrams", async ({ page }) => {
     await page.goto("/chapter/03");
-    await expect(
-      page.getByRole("figure", { name: "一轮不是一次回答，而是一次状态变化" }),
-    ).toHaveClass(/is-loop/);
+    await expect(page.getByRole("figure", { name: "模型—工具循环中的状态变化" })).toHaveClass(
+      /is-loop/,
+    );
 
     await page.goto("/chapter/10");
     const layers = page.getByRole("figure", { name: "同一个 run_id 的四份事实" });
@@ -183,11 +185,11 @@ test.describe("standalone DeerFlow Book", () => {
       );
       Object.assign(window, { __bookRouteAnimations: animationNames });
     });
-    await page.getByRole("link", { name: /^下一章 · 03 引号里的目标如何一步步做完$/ }).click();
+    await page.getByRole("link", { name: /^下一章 · 03 模型与工具如何完成一项任务$/ }).click();
 
     await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
     await expect(
-      page.getByRole("heading", { name: "引号里的目标如何一步步做完", exact: true }),
+      page.getByRole("heading", { name: "模型与工具如何完成一项任务", exact: true }),
     ).toBeVisible();
     await expect
       .poll(() =>
@@ -203,7 +205,7 @@ test.describe("standalone DeerFlow Book", () => {
   test("keeps fixed reading controls anchored after a route transition", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto("/chapter/02");
-    await page.getByRole("link", { name: /^下一章 · 03 引号里的目标如何一步步做完$/ }).click();
+    await page.getByRole("link", { name: /^下一章 · 03 模型与工具如何完成一项任务$/ }).click();
     await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
 
     await page.evaluate(() => window.scrollTo(0, 1200));
@@ -275,10 +277,10 @@ test.describe("standalone DeerFlow Book", () => {
     await menuButton.click();
     await expect(page.getByTestId("mobile-toc")).toBeVisible();
     await expect(page.getByRole("dialog", { name: "本章目录" })).toBeFocused();
-    await expect(page.getByRole("link", { name: /状态快照：摘要前后/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /摘要如何缩短模型上下文/ })).toBeVisible();
 
     await page.keyboard.press("Shift+Tab");
-    await expect(page.getByRole("link", { name: /检查你是否真的懂了/ })).toBeFocused();
+    await expect(page.getByRole("link", { name: /本章小结/ })).toBeFocused();
 
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("mobile-toc")).toHaveCount(0);
@@ -333,7 +335,7 @@ test.describe("standalone DeerFlow Book", () => {
     await page.goto("/chapter/05");
 
     await expect(page.getByRole("navigation", { name: "本章目录" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /状态快照：摘要前后/ })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: /摘要如何缩短模型上下文/ })).toHaveAttribute(
       "href",
       "#summarization-is-state-transition",
     );

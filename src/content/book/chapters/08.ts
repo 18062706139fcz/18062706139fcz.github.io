@@ -118,7 +118,7 @@ state: dict[str, Any] = {
         "适合委派的任务需要满足三个条件：输入可以独立说明，需要多轮工具调用，结果可以压缩后返回。只读一次文件或调用一次 API 时应使用普通 Tool；高度依赖父对话隐含信息的任务更适合留在 Lead Agent。",
         "Lead Agent 通过 task 工具发起委派。参数包含简短 description、完整 prompt 和 subagent_type。description 用于进度与记录，prompt 是执行者真正收到的任务，type 则从注册表选择配置。三者分开，避免把 UI 标题当作工作说明。",
         "对模型而言，委派仍是一种工具调用，因此会进入普通的参数校验、权限、事件和 ToolMessage 流程。对运行时而言，它比普通工具更重：需要创建 Agent、装配模型与工具、维护取消状态、统计 token，并可能持续多个轮次。",
-        "task_tool 代码片段的输入包含 runtime、description、prompt、subagent_type 与注入的 tool_call_id，输出是字符串或携带状态更新的 Command。下一位消费者仍是父 Agent 的工具结果与状态 reducer。虽然调用形式像普通工具，内部却会创建 SubagentExecutor 并运行另一条 Agent 图。",
+        "task_tool 接收 runtime、description、prompt、subagent_type 和注入的 tool_call_id，返回字符串或携带状态更新的 Command。父 Agent 通过普通工具结果和状态 reducer 接收它；工具内部则创建 SubagentExecutor 并运行独立 Agent 图。",
         "好的委派 prompt 应包含目标、输入、边界和期望输出，而不是只说帮我研究。子 Agent 不自动拥有父 Agent 的全部思考过程；任务写得不自洽，它只能重新探索或返回缺信息。委派质量首先是接口设计问题。",
       ],
       snippetId: "06-task-tool",
