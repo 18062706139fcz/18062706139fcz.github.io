@@ -64,6 +64,54 @@ html[data-book-theme="light"] .book-cover-map {
   line-height: 1.65;
 }
 
+.book-route-transition {
+  position: relative;
+  min-height: 100vh;
+  animation: book-route-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.book-route-transition::before {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--book-accent);
+  content: "";
+  pointer-events: none;
+  transform-origin: left;
+  animation: book-route-sweep 320ms ease-out both;
+}
+
+@keyframes book-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes book-route-sweep {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+
+  35% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
 .deer-book *,
 .deer-book *::before,
 .deer-book *::after {
@@ -1025,6 +1073,11 @@ html[data-book-theme="light"] .book-article li > code {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .book-route-transition,
+  .book-route-transition::before {
+    animation-duration: 0.01ms !important;
+  }
+
   .deer-book *,
   .deer-book *::before,
   .deer-book *::after {

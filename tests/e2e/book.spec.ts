@@ -58,6 +58,41 @@ test.describe("standalone DeerFlow Book", () => {
     expect(lightColors).not.toEqual(darkColors);
   });
 
+  test("animates route changes without delaying chapter navigation", async ({ page }) => {
+    await page.goto("/chapter/02");
+    await page.getByRole("link", { name: /^下一章 · 03 Lead Agent$/ }).click();
+
+    await expect(page).toHaveURL(/\/chapter\/03\/?$/, { timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Lead Agent", exact: true })).toBeVisible();
+
+    const animation = await page.locator(".book-route-transition").evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        duration: Number.parseFloat(style.animationDuration) * 1000,
+        name: style.animationName,
+      };
+    });
+    expect(animation.name).not.toBe("none");
+    expect(animation.duration).toBeGreaterThanOrEqual(200);
+    expect(animation.duration).toBeLessThanOrEqual(400);
+  });
+
+  test("disables page transition motion when reduced motion is requested", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto("/chapter/02");
+
+    const durations = await page.locator(".book-route-transition").evaluate((element) => {
+      const route = getComputedStyle(element);
+      const sweep = getComputedStyle(element, "::before");
+      return [route.animationDuration, sweep.animationDuration].map(
+        (duration) => Number.parseFloat(duration) * 1000,
+      );
+    });
+    expect(durations.every((duration) => duration <= 1)).toBe(true);
+    await context.close();
+  });
+
   test("pins and copies source while keeping theme preference", async ({ page }) => {
     await page.addInitScript(() => {
       if (!window.localStorage.getItem("deerflow-book-theme")) {

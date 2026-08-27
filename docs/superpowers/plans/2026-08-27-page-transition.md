@@ -16,6 +16,7 @@
 
 - Create: `src/app/template.tsx`
 - Modify: `src/app/globals.css`
+- Modify: `src/components/book/book-reader.tsx`
 - Modify: `tests/e2e/book.spec.ts`
 
 - [ ] **Step 1: Write the failing route-navigation test**
@@ -25,13 +26,16 @@ Add a Playwright test that opens chapter 02, follows the next-chapter link, veri
 ```ts
 test("animates route changes without delaying chapter navigation", async ({ page }) => {
   await page.goto("/chapter/02");
-  await page.getByRole("link", { name: /下一章.*03/ }).click();
+  await page.getByRole("link", { name: /^下一章 · 03 Lead Agent$/ }).click();
   await expect(page).toHaveURL(/\/chapter\/03\/?$/);
-  await expect(page.getByRole("heading", { name: "上下文怎样长大" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lead Agent", exact: true })).toBeVisible();
 
   const animation = await page.locator(".book-route-transition").evaluate((element) => {
     const style = getComputedStyle(element);
-    return { duration: Number.parseFloat(style.animationDuration) * 1000, name: style.animationName };
+    return {
+      duration: Number.parseFloat(style.animationDuration) * 1000,
+      name: style.animationName,
+    };
   });
   expect(animation.name).not.toBe("none");
   expect(animation.duration).toBeGreaterThanOrEqual(200);
@@ -54,6 +58,8 @@ export default function BookTemplate({ children }: { children: React.ReactNode }
   return <div className="book-route-transition">{children}</div>;
 }
 ```
+
+Remove the scroll observer's `window.history.replaceState(...)` call from `book-reader.tsx`. It must only update `activeId`; otherwise a late observer callback can overwrite a pending Next.js route change with the old chapter hash.
 
 - [ ] **Step 4: Add the restrained transition CSS**
 
@@ -81,14 +87,28 @@ Add keyframes and styles to `src/app/globals.css`:
 }
 
 @keyframes book-route-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes book-route-sweep {
-  0% { opacity: 0; transform: scaleX(0); }
-  35% { opacity: 0.9; }
-  100% { opacity: 0; transform: scaleX(1); }
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
 }
 ```
 
@@ -125,6 +145,6 @@ Expected: every command exits 0; all routes remain statically generated.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add src/app/template.tsx src/app/globals.css tests/e2e/book.spec.ts
+git add src/app/template.tsx src/app/globals.css src/components/book/book-reader.tsx tests/e2e/book.spec.ts
 git commit -m "feat: animate book page transitions"
 ```

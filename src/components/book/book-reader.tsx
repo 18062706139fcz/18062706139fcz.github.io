@@ -69,7 +69,6 @@ export function BookReader({
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
         if (!visible?.target.id) return;
         setActiveId(visible.target.id);
-        window.history.replaceState(null, "", `#${visible.target.id}`);
       },
       { rootMargin: "-18% 0px -68%", threshold: 0 },
     );
