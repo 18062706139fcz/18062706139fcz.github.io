@@ -2139,7 +2139,7 @@ html.no-js .book-code .shiki span {
   content: none;
 }
 
-@media (hover: hover) and (pointer: fine) and (min-width: 1121px) {
+@media (min-width: 1121px) {
   .book-pin-rail {
     z-index: 30;
     overflow: visible;

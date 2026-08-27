@@ -296,6 +296,31 @@ test.describe("three-chapter DeerFlow Book", () => {
       .toBeGreaterThan(before.width + 150);
   });
 
+  test("does not gate pinned source expansion on the reported pointer capability", async ({
+    browser,
+  }, testInfo) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 1728, height: 979 },
+    });
+    const page = await context.newPage();
+    const baseURL = String(testInfo.project.use.baseURL ?? "http://127.0.0.1:3100");
+    await page.goto(`${baseURL}/chapter/02`);
+
+    const pinned = page.getByTestId("pinned-code");
+    const before = await pinned.evaluate((node) => node.getBoundingClientRect().width);
+    await page.locator(".book-pin-heading").hover();
+    expect(await page.evaluate(() => matchMedia("(pointer: fine)").matches)).toBe(false);
+    expect(await page.locator(".book-pin-rail").evaluate((node) => node.matches(":hover"))).toBe(
+      true,
+    );
+    await expect
+      .poll(() => pinned.evaluate((node) => node.getBoundingClientRect().width))
+      .toBeGreaterThan(before + 100);
+
+    await context.close();
+  });
+
   test("offers honest English summaries from the three-chapter shell", async ({ page }) => {
     await page.goto("/chapter/01");
     await page.getByRole("link", { name: "Switch to English" }).click();
