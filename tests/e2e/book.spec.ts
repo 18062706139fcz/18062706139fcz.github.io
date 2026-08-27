@@ -263,13 +263,15 @@ test.describe("three-chapter DeerFlow Book", () => {
     await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
   });
 
-  test("expands pinned source to the right without creating page overflow", async ({ page }) => {
+  test("expands pinned source from anywhere in its rail without creating page overflow", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/chapter/02");
 
     const pinned = page.getByTestId("pinned-code");
     const before = await pinned.evaluate((node) => node.getBoundingClientRect().toJSON());
-    await pinned.hover();
+    await page.locator(".book-pin-heading").hover();
     await expect
       .poll(() => pinned.evaluate((node) => node.getBoundingClientRect().width))
       .toBeGreaterThan(before.width + 150);

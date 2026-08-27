@@ -2153,7 +2153,7 @@ html.no-js .book-code .shiki span {
     will-change: width;
   }
 
-  .book-pin-rail [data-testid="pinned-code"]:is(:hover, :focus-within) {
+  .book-pin-rail:is(:hover, :focus-within) [data-testid="pinned-code"] {
     width: clamp(300px, calc(50vw - 396px), 720px);
   }
 
@@ -2163,7 +2163,7 @@ html.no-js .book-code .shiki span {
       box-shadow 220ms ease;
   }
 
-  .book-pin-rail [data-testid="pinned-code"]:is(:hover, :focus-within) .book-code {
+  .book-pin-rail:is(:hover, :focus-within) [data-testid="pinned-code"] .book-code {
     border-color: color-mix(in srgb, var(--book-accent) 32%, var(--book-code-line));
     box-shadow:
       inset 0 1px rgba(255, 255, 255, 0.035),
