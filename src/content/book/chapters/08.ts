@@ -10,7 +10,8 @@ const chapter: BookChapter = {
     "DeerFlow separates long-running facts into LangGraph checkpoints, RunStore status records, and ordered events for delivery and replay. SQLite gateway startup marks persisted active runs without a local task as errors, but each live asyncio task still belongs to one RunManager process; cross-worker leasing and takeover are not implemented.",
   diagram: {
     title: "同一个 run_id 的四份事实",
-    caption: "图状态、管理状态、可查询事件和实时连接相互关联，但任何一份都不能单独证明工作仍在执行。",
+    caption:
+      "图状态、管理状态、可查询事件和实时连接相互关联，但任何一份都不能单独证明工作仍在执行。",
     kind: "layers",
     steps: [
       { label: "Checkpoint", detail: "图下一次能读取的 ThreadState" },
@@ -121,7 +122,7 @@ if config.type == "redis":
         "Checkpoint 包含消息、待办、SandboxState、artifacts 等可序列化 ThreadState。RunStore 中的记录包含 run_id、状态、时间、统计和最终摘要。RunJournal 把运行中观察到的内容整理后写入 RunEventStore，并可定期报告进度。StreamBridge 则把当前 chunk 交给订阅者。",
         "如果只有 checkpoint，系统知道图走到哪里，却无法快速列出一次 Run 的管理状态；如果只有 RunRecord，知道 success 或 error，却无法还原模型上下文；如果只有事件流，界面能回看过程，却不能继续 LangGraph 状态。",
         "RunJournal 片段的输入是 run_id、thread_id、event_store 和 flush 配置，输出不是图状态，而是一批可查询事件与统计。下一位消费者是事件查询、进度同步或调试工具。它和向浏览器实时推送的 bridge 使用场景不同，即使二者内容有关联。",
-        "因此这里的正确心智模型不是三条时间线自动互相修复，而是三份可核对证据：Checkpoint 回答图保存了什么，RunRecord 回答管理层最后写了什么，事件回答订阅者看到了什么。先分清问题，再决定恢复或人工结算。",
+        "因此这里的正确心智模型不是几条时间线自动互相修复，而是四份可核对证据：Checkpoint 回答图保存了什么，RunRecord 回答管理层最后写了什么，RunEventStore 回答历史留下什么，StreamBridge 回答订阅者正在看到什么。先分清问题，再决定重试或人工结算。",
       ],
       snippetId: "08-run-journal",
     },

@@ -10,7 +10,8 @@ const chapter: BookChapter = {
     "A DeerFlow sub-agent is a bounded agent runtime with its own prompt, tools, skills, turn budget, cancellation state and token accounting. The task tool selects a registered configuration, narrows the assignment, shares only necessary sandbox and thread data, and returns a compact result to the lead agent.",
   diagram: {
     title: "一次受限委派的四个边界",
-    caption: "父 Agent 交出局部问题；Executor 重建上下文；双方共享线程文件范围；最终字符串回到父循环。",
+    caption:
+      "父 Agent 交出局部问题；Executor 重建上下文；双方共享线程文件范围；最终字符串回到父循环。",
     kind: "flow",
     steps: [
       { label: "Parent", detail: "写出市场因素的自洽局部任务" },

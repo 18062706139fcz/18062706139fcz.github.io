@@ -10,7 +10,8 @@ const chapter: BookChapter = {
     "Tools are executable contracts; skills are task-specific operating instructions. DeerFlow loads a small stable tool surface, discovers deferred capabilities on demand, parses SKILL.md metadata, filters tools through skill policy, and keeps execution results inside explicit security and context budgets.",
   diagram: {
     title: "三种能力扩展，各回答一个问题",
-    caption: "Tool 回答怎么执行一次动作，Skill 回答一类任务怎么做，MCP 回答外部服务怎样把工具接进来。",
+    caption:
+      "Tool 回答怎么执行一次动作，Skill 回答一类任务怎么做，MCP 回答外部服务怎样把工具接进来。",
     kind: "layers",
     steps: [
       { label: "Tool", detail: "schema + 执行函数 + ToolMessage" },

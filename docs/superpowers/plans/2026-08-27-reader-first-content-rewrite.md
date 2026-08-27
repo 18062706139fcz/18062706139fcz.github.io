@@ -13,6 +13,7 @@
 ## Task 1: Lock the reader-first content contract with failing tests
 
 **Files:**
+
 - Modify: `tests/unit/book-content.test.ts`
 
 - [ ] Add a shared helper that extracts all Chinese copy from a chapter, including title, subtitle, dek, diagram text, section paragraphs, bullets, and notes.
@@ -26,6 +27,7 @@
 ## Task 2: Rewrite Chapters 1 and 2 — from user problem to Run creation
 
 **Files:**
+
 - Modify: `src/content/book/chapters/01.ts`
 - Modify: `src/content/book/chapters/02.ts`
 
@@ -40,6 +42,7 @@
 ## Task 3: Rewrite Chapters 3 and 4 — agent loop and actual model context
 
 **Files:**
+
 - Modify: `src/content/book/chapters/03.ts`
 - Modify: `src/content/book/chapters/04.ts`
 
@@ -55,6 +58,7 @@
 ## Task 4: Rewrite Chapters 5 and 6 — capabilities and sub-agent boundaries
 
 **Files:**
+
 - Modify: `src/content/book/chapters/05.ts`
 - Modify: `src/content/book/chapters/06.ts`
 
@@ -71,6 +75,7 @@
 ## Task 5: Rewrite Chapters 7 and 8 — artifacts, observability, and recovery limits
 
 **Files:**
+
 - Modify: `src/content/book/chapters/07.ts`
 - Modify: `src/content/book/chapters/08.ts`
 
@@ -87,6 +92,7 @@
 ## Task 6: Verify every displayed source snippet against the pinned commit
 
 **Files:**
+
 - Create: `tests/source/book-source.test.ts`
 
 - [ ] Write a Vitest test gated by `DEERFLOW_SOURCE_ROOT`; skip with a clear reason when the sibling DeerFlow repository is unavailable.
@@ -100,6 +106,7 @@
 ## Task 7: Final readability, browser, and production verification
 
 **Files:**
+
 - Modify only files required by verified defects.
 
 - [ ] Read all eight chapters in route order and check that the shared task state advances consistently without resetting terminology or contradicting earlier chapters.
