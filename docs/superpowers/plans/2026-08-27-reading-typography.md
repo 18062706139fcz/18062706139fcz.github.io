@@ -13,6 +13,7 @@
 ### Task 1: Consistent semantic inline code
 
 **Files:**
+
 - Modify: `src/components/book/rich-text.tsx`
 - Modify: `src/content/book/chapters/02.ts`
 - Modify: `tests/unit/rich-text.test.ts`
@@ -23,8 +24,9 @@
 Add cases proving that `assistant_id`, `RunnableConfig.metadata`, `/runs/stream`, and `read_file()` become code ranges without explicit terms, while `worker` remains text. Keep the existing longest-match assertion.
 
 ```ts
-expect(inferCodeTerms("assistant_id 写入 RunnableConfig.metadata，再由 worker 调用 read_file()。"))
-  .toEqual(["RunnableConfig.metadata", "assistant_id", "read_file()"]);
+expect(
+  inferCodeTerms("assistant_id 写入 RunnableConfig.metadata，再由 worker 调用 read_file()。"),
+).toEqual(["RunnableConfig.metadata", "assistant_id", "read_file()"]);
 ```
 
 - [ ] **Step 2: Run the focused test and verify RED**
@@ -38,7 +40,8 @@ Expected: FAIL because `inferCodeTerms` does not exist.
 Export `inferCodeTerms(text: string): string[]`. Match token shapes containing `_`, dotted members, slash paths, or a trailing `()`. Strip trailing Chinese/Latin punctuation, deduplicate, and sort by descending length. Merge inferred terms with explicit `terms` before calling `renderTerms`.
 
 ```ts
-const CODE_SHAPE = /(?:\/?[A-Za-z][\w-]*(?:[./][\w-]+)+|[A-Za-z]\w*_\w+(?:\.\w+)*|[A-Za-z]\w*\(\))/g;
+const CODE_SHAPE =
+  /(?:\/?[A-Za-z][\w-]*(?:[./][\w-]+)+|[A-Za-z]\w*_\w+(?:\.\w+)*|[A-Za-z]\w*\(\))/g;
 ```
 
 - [ ] **Step 4: Complete chapter 02's ambiguous identifier dictionary**
@@ -65,6 +68,7 @@ git commit -m "fix: mark code identifiers consistently"
 ### Task 2: Reading typography and inline-code visual weight
 
 **Files:**
+
 - Modify: `src/app/globals.css`
 - Modify: `tests/e2e/book.spec.ts`
 
@@ -114,6 +118,7 @@ git commit -m "style: improve technical reading typography"
 ### Task 3: Chapter card hover and final verification
 
 **Files:**
+
 - Modify: `src/app/globals.css`
 - Modify: `tests/e2e/book.spec.ts`
 

@@ -71,9 +71,7 @@ export function RichText({ text, highlights = [], terms = [] }: RichTextProps) {
 
   for (const range of ranges) {
     if (range.start < cursor) continue;
-    parts.push(
-      ...renderTerms(text.slice(cursor, range.start), codeTerms, `before-${range.start}`),
-    );
+    parts.push(...renderTerms(text.slice(cursor, range.start), codeTerms, `before-${range.start}`));
     parts.push(
       <mark className="book-key-point" key={`${range.start}-${range.phrase}`}>
         {renderTerms(range.phrase, codeTerms, `mark-${range.start}`)}

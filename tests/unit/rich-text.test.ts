@@ -46,9 +46,7 @@ describe("chapter rich text", () => {
     const text = chapter.sections
       .flatMap((section) => section.paragraphs)
       .find((paragraph) => paragraph.includes("assistant_id"))!;
-    const html = renderToStaticMarkup(
-      createElement(RichText, { terms: chapter.proseTerms, text }),
-    );
+    const html = renderToStaticMarkup(createElement(RichText, { terms: chapter.proseTerms, text }));
     const expected = [
       "assistant_id",
       "input",
