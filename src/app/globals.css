@@ -19,7 +19,7 @@ html[data-book-theme="light"] .deer-book {
   --book-accent-soft: rgba(61, 111, 42, 0.1);
   --book-code-bg: #ece8dd;
   --book-code-line: rgba(35, 41, 35, 0.16);
-  --book-code-comment: #777a72;
+  --book-code-comment: #62665f;
   --book-code-tool: rgba(255, 255, 255, 0.32);
 }
 
@@ -746,7 +746,9 @@ html[data-book-theme="light"] .book-cover-map {
 }
 
 html[data-book-theme="dark"] .book-code .shiki,
-html[data-book-theme="dark"] .book-code .shiki span {
+html[data-book-theme="dark"] .book-code .shiki span,
+html.no-js .book-code .shiki,
+html.no-js .book-code .shiki span {
   color: var(--shiki-dark) !important;
   font-style: var(--shiki-dark-font-style) !important;
   font-weight: var(--shiki-dark-font-weight) !important;

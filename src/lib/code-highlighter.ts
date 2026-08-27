@@ -13,7 +13,7 @@ const darkTheme = {
     { settings: { background: "#19191C", foreground: "#E8E8EC" } },
     {
       scope: ["comment", "punctuation.definition.comment"],
-      settings: { fontStyle: "italic", foreground: "#787A84" },
+      settings: { fontStyle: "italic", foreground: "#858791" },
     },
     {
       scope: ["keyword", "storage.type", "storage.modifier", "keyword.control"],
@@ -57,11 +57,11 @@ const lightTheme = {
     { settings: { background: "#ECE8DD", foreground: "#232923" } },
     {
       scope: ["comment", "punctuation.definition.comment"],
-      settings: { fontStyle: "italic", foreground: "#777A72" },
+      settings: { fontStyle: "italic", foreground: "#62665F" },
     },
     {
       scope: ["keyword", "storage.type", "storage.modifier", "keyword.control"],
-      settings: { foreground: "#5369C9" },
+      settings: { foreground: "#475CB8" },
     },
     {
       scope: ["entity.name.function", "support.function", "meta.function-call"],
@@ -69,11 +69,11 @@ const lightTheme = {
     },
     {
       scope: ["entity.name.type", "support.type", "support.class", "entity.name.class"],
-      settings: { foreground: "#247D70" },
+      settings: { foreground: "#146E64" },
     },
     {
       scope: ["string", "punctuation.definition.string"],
-      settings: { foreground: "#4D7F50" },
+      settings: { foreground: "#3E7142" },
     },
     {
       scope: ["constant", "constant.numeric", "constant.language"],

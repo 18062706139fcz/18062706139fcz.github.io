@@ -156,6 +156,21 @@ test.describe("standalone DeerFlow Book", () => {
       "href",
       "#summarization-is-state-transition",
     );
+
+    const codeColors = await page
+      .locator(".book-code")
+      .first()
+      .evaluate((card) => {
+        const token = card.querySelector<HTMLElement>(".shiki span[style]");
+        return {
+          background: getComputedStyle(card).backgroundColor,
+          token: token ? getComputedStyle(token).color : null,
+        };
+      });
+    expect(codeColors).toEqual({
+      background: "rgb(25, 25, 28)",
+      token: "rgb(126, 169, 232)",
+    });
     await context.close();
   });
 });
