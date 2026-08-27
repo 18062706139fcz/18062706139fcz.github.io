@@ -1,5 +1,6 @@
 import type { BookChapter } from "../types";
 import { teachingCommandTrace } from "../teaching-command";
+import { selectSourceExcerpts } from "./source-excerpts";
 
 const chapter: BookChapter = {
   slug: "00",
@@ -39,8 +40,9 @@ const chapter: BookChapter = {
     "Memory",
     "Sandbox",
     "Artifact",
+    "RunCreateRequest",
   ],
-  snippets: [],
+  snippets: selectSourceExcerpts(["run-request"]),
   sections: [
     {
       id: "one-task",
@@ -67,9 +69,12 @@ const chapter: BookChapter = {
       id: "read-source",
       title: "代码只用来证明正文",
       eyebrow: "源码",
+      snippetId: "run-request",
+      snippetAfterParagraph: 2,
       paragraphs: [
         "正文会先说明当前执行到哪里，再放一小段真实源码，代码之后紧接着解释可见的函数、字段或分支。不会在每段源码前后套固定问答卡片；读者不需要每隔几段停下来做题。",
         "每个代码块顶部都链接到 DeerFlow 仓库的固定 commit。这样正文不会因为主分支后续变化而和引文错位。需要完整上下文时可以打开出处，不需要时只读文中保留的主干。",
+        "比如这里的 RunCreateRequest 证明网页提交的不是一整句神秘命令，而是 input、command、metadata 等经过校验的字段。现在不用记住它们；第 02 章走到 Gateway 时会逐一放回控制流。",
         "代码块右上角可以复制，也可以钉到页面右侧。第 02 章默认钉住第一段 worker 循环，它相当于整章的路标：往下读到模型、工具、事件或取消时，都能抬头确认它们最终回到哪条执行链。",
       ],
     },

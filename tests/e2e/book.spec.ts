@@ -130,6 +130,13 @@ test.describe("three-chapter DeerFlow Book", () => {
         }),
       )
       .toBe(true);
+
+    await expect(link).toHaveClass(/is-active/);
+    const activeColor = await link.evaluate((node) => getComputedStyle(node).color);
+    const inactiveAsideColor = await page
+      .getByRole("link", { name: /上下文太长时/ })
+      .evaluate((node) => getComputedStyle(node).color);
+    expect(activeColor).not.toBe(inactiveAsideColor);
   });
 
   test("keeps diagrams and source cards inside a narrow mobile viewport", async ({ page }) => {
@@ -152,7 +159,12 @@ test.describe("three-chapter DeerFlow Book", () => {
     const button = page.getByRole("button", { name: "打开本章目录" });
     await button.click();
     await expect(page.getByRole("dialog", { name: "本章目录" })).toBeFocused();
-    await expect(page.getByRole("link", { name: /OpenViking 是 Memory 后端/ })).toBeVisible();
+    const nested = page.getByRole("link", { name: /OpenViking 是 Memory 后端/ });
+    await expect(nested).toBeVisible();
+    await expect(nested).toHaveClass(/is-nested/);
+    expect(
+      await nested.evaluate((node) => Number.parseFloat(getComputedStyle(node).paddingLeft)),
+    ).toBeGreaterThan(0);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("mobile-toc")).toHaveCount(0);
     await expect(button).toBeFocused();

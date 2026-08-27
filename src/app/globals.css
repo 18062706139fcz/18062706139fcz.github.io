@@ -548,6 +548,7 @@ html[data-book-theme="light"] .book-cover-map {
 }
 
 .book-static-toc a {
+  position: relative;
   display: grid;
   grid-template-columns: 24px 1fr;
   gap: 5px;
@@ -561,11 +562,6 @@ html[data-book-theme="light"] .book-cover-map {
   color: color-mix(in srgb, var(--book-muted) 55%, transparent);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 9px;
-}
-
-.book-static-toc a.is-active,
-.book-static-toc a:hover {
-  color: var(--book-accent);
 }
 
 .book-static-toc a.is-nested {
@@ -582,6 +578,11 @@ html[data-book-theme="light"] .book-cover-map {
 
 .book-static-toc a.is-aside {
   color: color-mix(in srgb, var(--book-muted) 78%, transparent);
+}
+
+.book-static-toc a.is-active,
+.book-static-toc a:hover {
+  color: var(--book-accent);
 }
 
 .book-pin-rail {
@@ -1904,6 +1905,20 @@ html.no-js .book-code .shiki span {
   font-size: 9px;
 }
 
+.book-mobile-toc-panel > a.is-nested {
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.book-mobile-toc-panel > a.is-aside {
+  color: color-mix(in srgb, var(--book-muted) 78%, transparent);
+}
+
+.book-mobile-toc-panel > a.is-active,
+.book-mobile-toc-panel > a:hover {
+  color: var(--book-accent);
+}
+
 .book-note {
   margin: 30px 0;
   padding: 22px 24px;
@@ -2121,27 +2136,6 @@ html.no-js .book-code .shiki span {
   .book-article > section li {
     font-size: 16.5px;
     line-height: 1.76;
-  }
-
-  .book-source-guide {
-    padding: 17px 15px 15px;
-  }
-
-  .book-source-guide li {
-    grid-template-columns: 32px minmax(0, 1fr);
-    gap: 6px 8px;
-  }
-
-  .book-source-guide li > code,
-  .book-source-guide li > p {
-    grid-column: 2;
-    max-width: none;
-  }
-
-  .book-source-conclusion {
-    grid-template-columns: 1fr;
-    gap: 3px;
-    padding: 14px 15px 16px;
   }
 
   .book-code pre {

@@ -50,6 +50,7 @@ const chapter: BookChapter = {
     "thread-state",
     "run-context",
     "sandbox-interface",
+    "artifact-update",
   ]),
   sections: [
     {
@@ -163,10 +164,12 @@ const chapter: BookChapter = {
       id: "artifact-boundary",
       title: "Artifact 是交付记录，不是磁盘文件的别名",
       eyebrow: "Artifact",
+      snippetId: "artifact-update",
+      snippetAfterParagraph: 2,
       paragraphs: [
         "工具完成报告后，要调用 present_files。这个工具校验路径位于允许的输出目录，再把规范化路径写进 ThreadState.artifacts，并返回一条 ToolMessage。页面根据状态里的 Artifact 渲染下载入口，而不是遍历 Sandbox 寻找所有文件。",
         "这种设计看起来多一步，却把“工作文件”和“交付结果”分开了。脚本缓存、临时 CSV、抓取的网页都可以留在工作区；只有 Agent 明确选择的 sales-review.md 才进入交付列表。权限检查、路径规范化和 UI 展示也因此有了共同边界。",
-        "所以看到磁盘上有文件但页面没有时，不该先怀疑 React。先确认文件位于 outputs，再确认模型是否调用 present_files，最后查看 artifacts 更新是否进入图状态。第 02 章会在真实控制流中打开这段代码。",
+        "Command.update 把 normalized_paths 写入 artifacts，并附上一条 ToolMessage。看到磁盘上有文件但页面没有时，不该先怀疑 React：先确认文件位于 outputs，再确认模型是否调用 present_files，最后查看这次状态更新是否进入图。第 02 章会把它放回完整控制流。",
       ],
     },
     {

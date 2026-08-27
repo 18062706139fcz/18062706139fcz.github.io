@@ -180,9 +180,27 @@ const chapter: BookChapter = {
       title: "主循环：模型决定下一步，工具提供新事实",
       eyebrow: "Loop",
       paragraphs: [
-        "第一轮中，模型看到目标和附件信息，通常先读取 sales-notes.pdf。文件工具返回访谈内容后，模型发现“客户更关注价格”只是内部判断，于是可能调用搜索工具核对行业价格与竞争变化。每个工具结果都成为下一轮推理的新输入。",
+        "第一轮中，模型看到目标和附件清单，通常先选择 read_file 读取 sales-notes.pdf。就在文件工具真正执行时，运行时必须先准备这条 thread 的文件环境；因此主线先停在第一次工具调用的边界。",
         "模型并不直接获得系统权限。它只能从 final_tools 中选择已注册工具，并提供符合 schema 的参数。工具执行结果也不会绕过图直接写进最终回答，而是以消息或状态更新返回。这个闭环让错误处理、审批、日志和取消有机会介入。",
-        "循环何时结束由模型输出和图结构共同决定：还需行动就继续 tool call，已有足够证据就组织报告。如果报告只出现在模型文本里，任务仍未完成；后面还要写入 Sandbox 并显式登记交付。",
+        "下面先看 read_file 依赖的 Sandbox 怎样按需取得。文件内容返回后，我们再回到同一个模型工具循环。",
+      ],
+    },
+    {
+      id: "sandbox-acquisition",
+      title: "第四步：第一次读附件时取得 Sandbox",
+      eyebrow: "Sandbox",
+      snippetId: "lazy-sandbox",
+      snippetAfterParagraph: 2,
+      visual: {
+        kind: "filesystem",
+        title: "同一 thread 的文件工作区",
+        caption: "附件位于可读输入区，中间文件留在工作区，准备交付的结果进入 outputs。",
+      },
+      paragraphs: [
+        "Sandbox Middleware 不一定在 Run 开始时立刻创建环境。第一次 read_file、写文件或执行命令需要文件系统时，ensure_sandbox_initialized 才会按 thread_id 和 user_id 获取环境。纯文本任务因此不必提前承担 Sandbox 成本。",
+        "按 thread 获取还有另一个效果：同一 thread 的后续 Run 可以继续访问此前工作文件。第二次让系统修改报告时，不必把所有中间材料重新塞进消息。",
+        "_acquire_sandbox 从 provider.acquire 取得 sandbox_id，并记录当前环境。具体 provider 可以映射到本地目录、容器或远程 Sandbox；上层工具只依赖统一的文件与命令接口。",
+        "环境准备好以后，read_file 读取 sales-notes.pdf，把访谈内容作为工具结果交回 ThreadState。模型发现“客户更关注价格”还只是内部判断，于是继续调用搜索工具核对行业数据；稍后写报告时也复用这份工作区。主线现在回到 agent.astream 的循环。",
       ],
     },
     {
@@ -216,7 +234,7 @@ const chapter: BookChapter = {
       paragraphs: [
         "报告任务经过多轮搜索与文件读取后，messages 会越来越长。模型上下文有长度和成本限制，不能把所有历史原封不动地带进每一次调用。Summarization Middleware 会在达到条件时压缩较早内容，同时保留继续执行所需的事实。",
         "摘要不是 Memory。它服务当前 thread 的上下文窗口，目标是让这条任务能继续；Memory 则用于跨 thread 保留用户或 Agent 的长期经验。混淆两者，会把“这次对话太长”和“下次还要记得”当成同一个问题。",
-        "DeerFlowSummarizationMiddleware 在工厂中接收 hooks、模型名称、app_config 和 extensions。before_summarization hooks 允许摘要前先保存附件、任务或其他不能被普通文本压缩掉的状态。",
+        "DeerFlowSummarizationMiddleware 在工厂中接收 hooks、模型名称、app_config 和 extensions。当前注册的 memory_flush_hook 会在旧消息从上下文移除前，把即将压缩的消息送进长期 Memory 队列；它不是一个通用的附件或任务保存器。",
         "摘要完成后，新的 summary 与最近消息继续交给模型，主循环没有换成另一条 Run。插叙结束，我们仍停在同一个 agent.astream 中，只是下一次模型输入更短。",
       ],
     },
@@ -232,7 +250,7 @@ const chapter: BookChapter = {
         kind: "memory",
         title: "摘要与 Memory 是两条不同路径",
         caption:
-          "摘要压缩当前 thread；Memory 按用户和 Agent 检索跨 thread 经验，并在本次运行结束后异步更新。",
+          "摘要压缩当前 thread；Memory 按用户和 Agent 检索跨 thread 经验，并在 Agent 结束时安排更新。",
       },
       paragraphs: [
         "假设用户过去明确说过“销售分析优先比较环比，不要把未确认线索写成结论”。这些偏好不一定在当前 thread 消息里，却会影响报告质量。Dynamic Context Middleware 可以在模型调用前按 agent_name 与 user_id 取回相关 Memory。",
@@ -254,21 +272,6 @@ const chapter: BookChapter = {
         "配置同时区分总开关、注入开关、manager_class 和 backend_config。部署者还要决定服务地址、API key、启动失败策略以及检索阈值。",
         "manager_class: openviking 选择实现，retrieval.top_k 和 score_threshold 控制候选数量与相关性，max_injection_chars 限制进入模型的字符量。failure_policy.read 设为 fail_open，意味着记忆服务读取失败时任务仍可继续。",
         "因此不要把“启用了 OpenViking”理解成模型自动拥有完美记忆。召回质量取决于写入内容、用户隔离、检索配置和注入预算；Memory 出故障时是否阻断主任务，也是明确的工程选择。",
-      ],
-    },
-    {
-      id: "memory-capture-aside",
-      title: "一条 Run 完成后，Memory 才安排写回",
-      eyebrow: "Memory · Capture",
-      level: 3,
-      aside: true,
-      snippetId: "memory-capture",
-      snippetAfterParagraph: 2,
-      paragraphs: [
-        "召回发生在模型调用前，写回则适合在 Agent 完成后。系统需要从这次对话中筛出值得长期保存的内容，而不是每产生一个 chunk 就同步修改记忆库。",
-        "Memory Middleware 的 after_agent 先解析 thread_id、messages、user_id 与 trace_id；如果当前状态不满足写入条件，就直接返回，不影响主任务结果。",
-        "after_agent 调用 get_memory_manager().add 安排更新，随后返回 None。这里的 Queue conversation 表明长期记忆写入与主响应解耦：报告成功不应被一个次要的记忆写入拖垮。",
-        "三段 Memory 插叙到此结束。主线重新回到模型工具循环：它已经读完材料并获得足够证据，现在可能决定把一部分独立调研交给 Sub-agent。",
       ],
     },
     {
@@ -298,25 +301,7 @@ const chapter: BookChapter = {
         "委派时最容易误解的一点，是以为 Sub-agent 自动继承主 Agent 的全部消息。实际执行器会组装自己的 system prompt，再把具体 task 作为 HumanMessage 放进新的初始状态。",
         "需要共享的文件、技能或上下文要由运行时明确装配；不相关的主对话不会无条件复制。这样既控制 token，也减少支线被无关讨论干扰。",
         "messages 先放可选的 SystemMessage，再追加表示实际任务的 HumanMessage，最后写入 state。这个新 state 属于支线执行；完成后返回经过选择的结果，而不是把两份消息历史粗暴合并。",
-        "当竞品调研结果返回，主 Agent 把它与已有证据一起纳入报告。Sub-agent 插叙结束，控制流回到主图的工具结果节点，然后继续下一次模型判断。",
-      ],
-    },
-    {
-      id: "sandbox-acquisition",
-      title: "第四步：真正写文件前，先取得 Sandbox",
-      eyebrow: "Sandbox",
-      snippetId: "lazy-sandbox",
-      snippetAfterParagraph: 2,
-      visual: {
-        kind: "filesystem",
-        title: "同一 thread 的文件工作区",
-        caption: "附件位于可读输入区，中间文件留在工作区，准备交付的结果进入 outputs。",
-      },
-      paragraphs: [
-        "模型决定生成报告后，会调用文件或命令工具。Sandbox Middleware 不一定在 Run 开始时立刻创建环境，而是在第一次真正需要时按 thread_id 和 user_id 获取。这样纯文本任务无需承担文件运行环境的成本。",
-        "按 thread 获取还有另一个效果：同一 thread 的后续 Run 可以继续访问此前工作文件。第二次让系统修改报告时，不必把所有中间材料重新塞进消息。",
-        "_acquire_sandbox 从 provider.acquire 取得 sandbox_id，并记录当前环境。具体 provider 可以映射到本地目录、容器或远程 Sandbox；上层工具只依赖统一的文件与命令接口。",
-        "随后工具读取 sales-notes.pdf，把整理结果和引用写进 outputs。到这里，文件已经真实存在，但主线还差一个动作：告诉产品层哪一个文件是本次要交给用户的结果。",
+        "当竞品调研结果返回，主 Agent 把它与已有证据一起纳入报告，随后调用写文件工具把成稿放进 Sandbox 的 outputs。Sub-agent 插叙结束；文件此时已经存在，下一步是明确把它交给用户。",
       ],
     },
     {
@@ -327,11 +312,26 @@ const chapter: BookChapter = {
       snippetAfterParagraph: 2,
       paragraphs: [
         "Agent 调用 present_files，并传入准备交付的输出路径。工具先规范化路径、检查文件是否位于允许目录，再构造状态更新。只有这一步成功，前端才有稳定、受控的结果列表。",
-        "现在才可以第一次给最终文件命名：/mnt/user-data/outputs/sales-review.md。此前主线谈的都是任务和报告，避免让文件名在尚未交付时冒充已经完成的结果。",
+        "此时文件名第一次成为交付事实：/mnt/user-data/outputs/sales-review.md。此前即使正文提过这个目标名称，也不能说明文件已经生成并可供下载。",
         "Command.update 把 normalized_paths 写入 artifacts，并附上一条 ToolMessage。ThreadState 的 reducer 负责合并和去重；页面把这份 artifacts 列表解释为 Artifact，而不是扫描 Sandbox。",
         "sales-review.md 因而同时拥有两种事实：它是文件系统里的字节，也是状态里被明确登记的交付物。前一个事实让工具能继续修改，后一个事实让用户能看见、下载和追踪。",
       ],
       highlights: ["它是文件系统里的字节，也是状态里被明确登记的交付物。"],
+    },
+    {
+      id: "memory-capture-aside",
+      title: "Agent 结束时，Memory 才安排写回",
+      eyebrow: "Memory · Capture",
+      level: 3,
+      aside: true,
+      snippetId: "memory-capture",
+      snippetAfterParagraph: 2,
+      paragraphs: [
+        "present_files 返回以后，模型确认任务已经满足，Agent 生命周期准备结束。现在才轮到 Memory 的捕获阶段：系统从本次对话中筛选值得长期保存的内容，而不是每产生一个 chunk 就同步修改记忆库。",
+        "Memory Middleware 的 after_agent 先解析 thread_id、messages、user_id 与 trace_id；如果当前状态不满足写入条件，就直接返回，不影响主任务结果。注意，此处是 Agent 已经停止选择新工具之后，但 worker 还没有完成 Run 的最终结算。",
+        "after_agent 调用 get_memory_manager().add 安排更新，随后返回 None。源码中的 Queue conversation 表明长期记忆写入与主响应解耦；它不会再回到模型工具循环，也不应该让次要的 Memory 写入阻塞报告交付。",
+        "Memory 写回安排完成后，Agent 图产生最后的状态，worker 才离开 agent.astream。主线接下来进入 Run 结算。",
+      ],
     },
     {
       id: "settle-run",
@@ -343,7 +343,7 @@ const chapter: BookChapter = {
         "present_files 返回以后，结果先回到 Agent 图。模型可能再确认任务已经满足，然后结束循环；worker 才会离开 agent.astream，刷新剩余事件与用量，更新 RunRecord 的终态。",
         "运行过程中不能每收到一个 token 就同步写所有统计，否则持久层会成为瓶颈。DeerFlow 用 RunJournal 汇总事件、token 与进度，并按阈值或时间批量刷新。",
         "构造参数中的 run_id 与 thread_id 绑定执行和会话，event_store 接收持久事件，flush_threshold 与 progress_flush_interval 控制批量写入。RunJournal 是运行事实的账本，不是给模型看的消息历史。",
-        "正常收尾后，RunRecord 变成 completed；取消或异常则进入相应终态。无论哪种情况，终态都应和最后的持久事件一起被写下，客户端才不会只根据“最后一个 SSE 好像结束了”猜测结果。",
+        "正常收尾后，RunRecord 进入 success；取消、超时或异常则进入 interrupted、timeout 或 error。无论哪种情况，终态都应和最后的持久事件一起被写下，客户端才不会只根据“最后一个 SSE 好像结束了”猜测结果。",
       ],
     },
     {
@@ -401,7 +401,7 @@ const chapter: BookChapter = {
       title: "回到用户：刷新页面以后，什么还在",
       eyebrow: "Result",
       paragraphs: [
-        "让我们把插叙全部收起。主 Agent 已经读取 sales-notes.pdf，必要时召回 Memory、调用 Sub-agent 补充调查，在 Sandbox 中写好 sales-review.md，并通过 present_files 将它登记为 Artifact。worker 刷新日志，RunRecord 进入 completed，实时流发送结束信号。",
+        "让我们把插叙全部收起。主 Agent 已经读取 sales-notes.pdf，必要时召回 Memory、调用 Sub-agent 补充调查，在 Sandbox 中写好 sales-review.md，并通过 present_files 将它登记为 Artifact。worker 刷新日志，RunRecord 进入 success，实时流发送结束信号。",
         "如果用户此时刷新页面，旧 SSE 连接当然消失，但 thread 与 Run 仍可重新查询；Checkpoint 保留图状态，RunEventStore 提供历史事件，artifacts 让页面重新渲染下载入口。只有未持久化的进程内队列不应被当成唯一事实来源。",
         "若结果不完整，可以沿同一条链排查：没有 RunRecord，看提交与 start_run；Run 一直 running，看 worker 和 agent.astream；模型缺少旧偏好，看 Memory 召回；Sub-agent 没结果，看 task 工具事件；磁盘有文件但页面没有，看 present_files 与 artifacts；刷新后事件丢失，看 RunEventStore 和 StreamBridge 配置。",
         "到这里，教学命令中的每个部分都有了真实落点：thread 选择持续工作空间，mode 影响运行配置，file 指向线程附件，目标进入图输入；最终文件经过 Sandbox 与 Artifact 边界返回界面。这就是 DeerFlow 执行一项任务的完整骨架。",

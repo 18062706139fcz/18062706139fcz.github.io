@@ -123,6 +123,24 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
   });
 
+  test("places Memory capture at the real Agent lifecycle boundary", () => {
+    const chapter = getChapter("02")!;
+    const sectionIds = chapter.sections.map((section) => section.id);
+    const capture = sectionIds.indexOf("memory-capture-aside");
+    const sandbox = sectionIds.indexOf("sandbox-acquisition");
+
+    expect(sandbox).toBeGreaterThan(sectionIds.indexOf("model-tool-loop"));
+    expect(sandbox).toBeLessThan(sectionIds.indexOf("middleware-order-aside"));
+    expect(capture).toBeGreaterThan(sectionIds.indexOf("present-artifact"));
+    expect(capture).toBeLessThan(sectionIds.indexOf("settle-run"));
+    expect(chapterCopy("02")).toContain("RunRecord 进入 success");
+    expect(chapterCopy("02")).not.toMatch(/RunRecord.{0,8}(?:变成|进入) completed/);
+
+    const summarization = chapter.sections.find((section) => section.id === "summarization-aside")!;
+    expect(summarization.paragraphs.join("\n")).toContain("memory_flush_hook");
+    expect(summarization.paragraphs.join("\n")).not.toContain("摘要前先保存附件");
+  });
+
   test("uses restrained highlights, inline-code terms, and nested detail sections", () => {
     expect(
       chapters.some((chapter) =>
