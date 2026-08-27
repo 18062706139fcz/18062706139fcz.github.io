@@ -1,0 +1,133 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("standalone DeerFlow Book", () => {
+  test("renders the cover and all chapter links", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "读懂 DeerFlow" })).toBeVisible();
+    await expect(page.locator("[data-book-chapter]")).toHaveCount(8);
+    await expect(page.getByRole("link", { name: /一次任务的全程/ })).toHaveAttribute(
+      "href",
+      "/chapter/02/",
+    );
+  });
+
+  test("switches theme and enters English summaries from the cover", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("deerflow-book-theme", "dark");
+    });
+    await page.goto("/");
+
+    await page.getByRole("button", { name: "切换为浅色模式" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
+    await expect(page.getByRole("link", { name: "Read English summaries" })).toHaveAttribute(
+      "href",
+      "/en/chapter/01/",
+    );
+  });
+
+  test("renders a complete chapter route", async ({ page }) => {
+    await page.goto("/chapter/02");
+    await expect(page.getByRole("heading", { name: "一次任务的全程" })).toBeVisible();
+    await expect(page.getByText("从请求进入 Gateway 到最终产出")).toBeVisible();
+  });
+
+  test("pins and copies source while keeping theme preference", async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!window.localStorage.getItem("deerflow-book-theme")) {
+        window.localStorage.setItem("deerflow-book-theme", "dark");
+      }
+    });
+    await page.goto("/chapter/02");
+
+    await page
+      .getByRole("button", { name: /钉住.*源码/ })
+      .first()
+      .click();
+    await expect(page.getByTestId("pinned-code")).toBeVisible();
+    await expect(page.getByTestId("pinned-code")).toContainText("thread_runs.py");
+
+    await page
+      .getByRole("button", { name: /复制.*源码/ })
+      .first()
+      .click();
+    await expect(page.getByRole("button", { name: "源码已复制" }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "切换为浅色模式" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-book-theme", "light");
+  });
+
+  test("opens an accessible mobile contents dialog without page overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/chapter/04");
+
+    const menuButton = page.getByRole("button", { name: "打开本章目录" });
+    await menuButton.click();
+    await expect(page.getByTestId("mobile-toc")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "本章目录" })).toBeFocused();
+    await expect(page.getByRole("link", { name: /摘要不是删聊天/ })).toBeVisible();
+
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("link", { name: /长期记忆/ })).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("mobile-toc")).toHaveCount(0);
+    await expect(menuButton).toBeFocused();
+
+    const dimensions = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+  });
+
+  test("keeps the article readable at tablet widths", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/chapter/02");
+
+    const articleWidth = await page
+      .locator("#chapter-article")
+      .evaluate((element) => Math.round(element.getBoundingClientRect().width));
+    expect(articleWidth).toBeGreaterThanOrEqual(680);
+  });
+
+  test("offers an honest English summary and accessible reading navigation", async ({ page }) => {
+    await page.goto("/chapter/01");
+    await page.getByRole("link", { name: "Switch to English" }).click();
+
+    await expect(page).toHaveURL(/\/en\/chapter\/01\/?$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("heading", { name: "What DeerFlow Is" })).toBeVisible();
+    await expect(page.getByText("English summary", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("DeerFlow is an open-source super-agent harness", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /先改掉一个旧印象/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "阅读完整中文章节" })).toHaveAttribute(
+      "href",
+      "/chapter/01/",
+    );
+    await expect(
+      page.getByRole("link", { name: /Next chapter.*The Life of a Task/ }),
+    ).toBeVisible();
+
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "跳到正文" })).toBeFocused();
+  });
+
+  test("keeps chapter anchors available without JavaScript", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/chapter/04");
+
+    await expect(page.getByRole("navigation", { name: "本章目录" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /摘要不是删聊天/ })).toHaveAttribute(
+      "href",
+      "#summarization-is-state-transition",
+    );
+    await context.close();
+  });
+});

@@ -1,0 +1,104 @@
+import type { BookChapter } from "../types";
+
+const chapter: BookChapter = {
+  slug: "02",
+  title: "一次任务的全程",
+  subtitle: "从请求进入 Gateway 到最终产出",
+  dek: "跟着一条消息走完整条控制流：它先成为 Run，再进入 Agent 图，工具结果通过事件流回到界面，最后由持久化状态宣布这次运行真正结束。",
+  englishTitle: "The Life of a Task",
+  englishSummary:
+    "A request becomes a managed Run before it becomes model work. This chapter follows the path through the Gateway, run ownership, LangGraph execution, event storage and SSE delivery, showing why streamed completion and durable completion are related but distinct signals.",
+  map: ["POST /runs/stream", "RunManager", "Agent Graph", "SSE + durable state"],
+  englishMap: ["Gateway", "Run manager", "Agent graph", "Durable state"],
+  snippets: [
+    {
+      id: "02-stream-endpoint",
+      language: "python",
+      label: "thread_runs.py · stream_run",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/app/gateway/routers/thread_runs.py",
+      code: `bridge = get_stream_bridge(request)
+    run_mgr = get_run_manager(request)
+    record = await start_run(body, thread_id, request)
+
+    return StreamingResponse(
+        sse_consumer(bridge, record, request, run_mgr),
+        media_type="text/event-stream",`,
+    },
+    {
+      id: "02-create-run",
+      language: "python",
+      label: "thread_runs.py · create_run",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/app/gateway/routers/thread_runs.py",
+      code: `@router.post("/{thread_id}/runs", response_model=RunResponse)
+@require_permission("runs", "create", owner_check=True, require_existing=True)
+async def create_run(thread_id: str, body: RunCreateRequest, request: Request) -> RunResponse:
+    """Create a background run (returns immediately)."""
+    record = await start_run(body, thread_id, request)
+    return _record_to_response(record)`,
+    },
+  ],
+  sections: [
+    {
+      id: "two-ways-in",
+      title: "同一个任务，有两种进入方式",
+      eyebrow: "入口",
+      paragraphs: [
+        "Gateway 暴露两类运行入口。POST /runs 创建后台 Run，立刻返回可查询的记录；POST /runs/stream 同样先创建 Run，但把响应保持为 SSE，让调用方边执行边收到事件。两者不是两套 Agent 逻辑，只是同一个运行资源的两种消费方式。",
+        "这层兼容 LangGraph Platform 的协议，前端可以直接使用 LangGraph SDK 的 useStream。协议兼容很重要：DeerFlow 不必在浏览器里重写一套专用的消息循环，Gateway 负责把内部记录翻译成 SDK 已理解的事件、状态和 Content-Location。",
+        "请求体不只包含 messages。它还允许选择 assistant、覆盖 context、指定 checkpoint、选择 stream mode、决定断连后取消还是继续，并设置 multitask strategy。这说明开始一次任务包含运行策略，而不仅是把文本转发给模型。",
+        "鉴权也发生在入口。路由装饰器要求 runs:create 权限，并验证 thread 所有权。Agent 能力再强，也不能越过 Gateway 的身份边界；否则线程历史、文件和沙箱都可能被错误用户复用。",
+      ],
+      snippetId: "02-create-run",
+    },
+    {
+      id: "run-before-agent",
+      title: "先登记 Run，再启动 Agent",
+      eyebrow: "生命周期",
+      paragraphs: [
+        "start_run 的职责不是直接 await 模型。它先生成 run_id，应用并发策略，写入 RunStore，再把执行任务交给 RunManager。只有 durable record 建立后，流式消费者才开始等待事件。这个顺序保证即使浏览器马上断开，服务端仍知道刚才启动过什么。",
+        "RunRecord 保存状态、时间、模型与调用方 token、消息数量和元数据。运行中它是协调对象，结束后它是审计摘要。前端的正在运行、TUI 的 wait、取消接口和故障恢复都围绕同一个 run_id 工作，而不是各自猜测 Agent 是否还活着。",
+        "并发策略在这里变成具体行为。reject 防止同一线程同时写状态；interrupt 请求活跃运行停止；rollback 面向需要退回上一个稳定点的场景；enqueue 把新输入排在当前运行之后。策略必须在创建 Run 时决定，因为等 Agent 已写入新 checkpoint 再处理冲突就太晚了。",
+        "延迟执行、临时线程完成后删除、断连继续等选项也归 Run 管。它们都影响运行生命周期，却不该污染 Lead Agent 的系统提示。把调度与推理分开，Agent 只需处理当前目标，Gateway 和 Runtime 管理它何时开始、由谁拥有、什么时候收尾。",
+      ],
+      snippetId: "02-stream-endpoint",
+    },
+    {
+      id: "graph-execution",
+      title: "进入图以后，一轮由模型和工具交替推进",
+      eyebrow: "执行",
+      paragraphs: [
+        "RunManager 最终调用 Lead Agent 图。初始输入包含用户消息，RunnableConfig 与 runtime context 带入 thread_id、model_name、thinking_enabled、agent_name 等运行参数。LangGraph 用 thread_id 连接 checkpoint，让同一线程的新 Run 能从既有状态继续。",
+        "每轮开始前，中间件可以补入动态系统上下文、记忆、上传文件信息或摘要后的消息；模型随后返回普通文本或工具调用。若有工具调用，图进入工具节点，执行结果追加为 ToolMessage，再回到模型。没有新的工具调用或触发停止条件时，图结束。",
+        "工具可能产生两类结果：给模型继续推理的数据，以及给用户交付的 Artifact。搜索结果通常回到上下文；生成的报告或图片写入 Sandbox，并由展示工具登记。模型看到的是路径和摘要，界面看到的是可预览的文件对象。",
+        "一次 Run 可能包含很多次模型调用和工具调用，但它们共享线程状态与运行记录。长任务不是一个巨大函数，而是状态在图节点间一次次被读取、更新和检查。这个结构给摘要、取消、限制和恢复留下了明确插入点。",
+      ],
+    },
+    {
+      id: "events-have-two-jobs",
+      title: "事件同时服务实时体验和可靠恢复",
+      eyebrow: "流式",
+      paragraphs: [
+        "Agent 执行时不断产生 messages、values、自定义事件和状态变化。Gateway 不把这些事件直接从内存写进单个 HTTP socket，而是经过 RunEventStore 与 StreamBridge。前者提供按序记录和回放，后者负责把新事件送到当前订阅者。",
+        "SSE 消费者用事件序号构造可续传游标。浏览器短暂断线后，可以携带 Last-Event-ID 重连并回放保留窗口，而不是重新启动 Run。若游标已经被裁剪，服务端发出明确 gap 事件，前端重新加载 durable thread state，再从保留尾部继续。",
+        "这里有两个完成信号。事件流的终止标记告诉订阅者不会再有新事件；RunStore 的终态告诉其他 worker、wait 接口和恢复任务这次运行已经落定。正常情况下两者一起更新，但系统仍为其中一步失败准备了刷新与对账路径。",
+        "这种重复看似啰嗦，却避免把用户体验绑死在单个连接上。页面关闭不等于任务消失，SSE 断开也不等于状态丢失。实时事件负责让人看到过程，durable state 负责让系统知道事实。",
+      ],
+    },
+    {
+      id: "stop-and-settle",
+      title: "停止不是一个布尔值，而是一段结算过程",
+      eyebrow: "边界",
+      paragraphs: [
+        "用户点击停止时，请求可能落到拥有 Run 的 worker，也可能落到另一个 worker。单 worker 模式可以直接取消本地 task；多 worker 模式则把 interrupt 或 rollback 意图持久化，由活跃 owner 在续租时观察并执行。负载均衡因此不会把取消随机变成 409。",
+        "Agent 停止后还要写最终 checkpoint、更新 token 与消息统计、记录 delivery receipt、发布终止事件、更新线程状态并清理保留流。只有这些步骤完成，wait_for_run_completion 才应该向调用方报告稳定终态。",
+        "服务异常退出时，租约和 heartbeat 让其他 worker 判断 owner 是否死亡。Reconciler 通过原子 takeover claim 接管孤儿 Run，避免两个恢复者同时宣布结果。已经飞到外部工具的副作用未必能撤回，所以取消被定义为协作式边界，而非时间倒流。",
+        "这条全程最终可以压缩为四段：Gateway 接受意图，Runtime 登记并拥有 Run，Agent 图推进状态，事件与持久化共同结算。后面遇到卡住、重复或丢消息时，先判断问题落在哪一段，排查会比从模型日志开始更快。",
+      ],
+      note: "流结束表示不会再推新事件；Run 终态表示系统已完成结算。两者通常同时发生，但语义不同。",
+    },
+  ],
+};
+
+export default chapter;

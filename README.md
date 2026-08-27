@@ -1,0 +1,37 @@
+# DeerFlow Book
+
+一本独立于 DeerFlow 主仓库的交互式源码读物。它从一次任务的全程出发，用 8 章梳理 Lead Agent、上下文工程、工具与 Skills、子 Agent、Sandbox 和长时运行等核心机制。
+
+## 本地运行
+
+```bash
+pnpm install
+pnpm dev
+```
+
+打开 <http://localhost:3000>。英文概要可从封面右上角进入，也可以直接访问 `/en/chapter/01/`。
+
+## 构建与验证
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+```
+
+`pnpm build` 会在 `out/` 生成可部署到任意静态托管服务的站点文件。
+
+## 内容与设计
+
+- 8 个中文完整章节，并提供对应英文概要
+- 桌面端目录、正文、固定源码卡片三栏阅读
+- 移动端抽屉目录和内联代码卡片
+- 深色/浅色主题、阅读进度、章节定位、源码复制与固定
+- 所有代码卡片链接回 [DeerFlow 官方仓库](https://github.com/bytedance/deer-flow)
+
+设计说明和实施计划位于 `docs/superpowers/`，视觉预览位于 `docs/previews/`。
+
+## 项目边界
+
+本项目是独立站点，不修改、嵌入或依赖 DeerFlow 前端工程。书中源码卡片固定到 DeerFlow 修订版 `8fca56c`，避免 `main` 演进后出现链接内容与摘录不一致；升级修订版时应同步校对章节与卡片。
