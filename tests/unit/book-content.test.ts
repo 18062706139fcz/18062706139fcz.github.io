@@ -53,4 +53,24 @@ describe("standalone DeerFlow Book content", () => {
       }
     }
   });
+
+  test("distinguishes implemented runtime behavior from compatibility stubs", () => {
+    const chapterCopy = (slug: string) => {
+      const chapter = getChapter(slug);
+      return [
+        chapter?.dek,
+        ...(chapter?.sections.flatMap((section) => section.paragraphs) ?? []),
+      ].join("");
+    };
+
+    expect(chapterCopy("01")).not.toContain("拒绝、回滚、打断或排队");
+    expect(chapterCopy("02")).not.toContain("服务端发出明确 gap 事件");
+    expect(chapterCopy("02")).toContain("enqueue");
+    expect(chapterCopy("02")).toContain("尚未实现");
+    expect(chapterCopy("04")).not.toContain("每轮重新计算");
+    expect(chapterCopy("04")).toContain("首次会话");
+    expect(chapterCopy("08")).not.toContain("StreamBridge 可以是内存或 Redis");
+    expect(chapterCopy("08")).toContain("SQLite Gateway 启动");
+    expect(chapterCopy("08")).toContain("reconcile_orphaned_inflight_runs");
+  });
 });

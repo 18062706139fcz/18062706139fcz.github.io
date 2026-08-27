@@ -14,7 +14,7 @@ export function BookConceptDiagram({ diagram }: { diagram: BookDiagram }) {
         <strong id={titleId}>{diagram.title}</strong>
         <p>{diagram.caption}</p>
       </figcaption>
-      <ol className="book-concept-steps">
+      <ol className="book-concept-steps" role="list">
         {diagram.steps.map((step, index) => (
           <li key={step.label}>
             <span className="book-concept-index">{String(index + 1).padStart(2, "0")}</span>

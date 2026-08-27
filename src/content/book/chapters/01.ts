@@ -119,7 +119,7 @@ class RunContext:
       eyebrow: "对象",
       paragraphs: [
         "用户看到的是一次对话，运行时看到的是三个不同生命周期。Thread 是可持续的工作空间，保存消息、检查点和线程级元数据；Run 是某次从输入到停止的执行，有 pending、running、success、error 等状态；Artifact 是需要被单独展示或下载的文件与结果。",
-        "把 Thread 和 Run 分开，系统才能讨论并发策略。新请求到来时，可以拒绝、回滚、打断或排队，而不是含糊地覆盖当前对话。RunCreateRequest 还带有 checkpoint、stream mode、断连处理和完成后的保留策略，这些字段说明运行从一开始就被当作可管理资源，而非一个普通 HTTP 调用。",
+        "把 Thread 和 Run 分开，系统才能讨论并发策略。固定版本真正执行的是 reject、interrupt 和 rollback；请求模型还保留 enqueue、checkpoint_id、after_seconds 与 on_completion 等兼容字段，但 start_run 尚未把它们接入执行。读协议模型时必须区分“接口可接收”与“运行时已实现”。",
         "Artifact 又解决了消息与文件的边界。长报告、网页、图片和演示文稿不适合全部塞进聊天文本；工具把文件写入工作目录，再通过 present_file 等能力把它登记为交付物。前端可以预览、下载或继续引用，消息只承担解释和索引。",
         "这三个对象也给故障定位提供坐标：对话内容不对，先看 Thread 状态；某次执行卡住，查 Run 与事件；文件丢失，查 Artifact 和 Sandbox 路径。若所有内容都混在消息数组里，恢复和排查都会迅速变得不可控。",
       ],

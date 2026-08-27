@@ -4,16 +4,16 @@ const chapter: BookChapter = {
   slug: "04",
   title: "Context Engineering",
   subtitle: "中间件、压缩与记忆",
-  dek: "模型每轮看到的上下文不是聊天记录的原样回放。DeerFlow 在调用前动态拼装身份、时间、文件、技能与记忆，在预算逼近时压缩旧历史，并把值得长期保存的事实移出线程。",
+  dek: "模型看到的上下文不是聊天记录的原样回放。DeerFlow 用不同机制注入日期与记忆、绑定工具和技能、约束工具输出，并在预算逼近时压缩旧历史；这些机制有各自的触发时点，不能混成一个“每轮动态上下文”。",
   englishTitle: "Context Engineering",
   englishSummary:
-    "DeerFlow treats context as a constructed runtime input rather than a raw transcript. Middleware injects dynamic facts, preserves the latest skill instructions during summarization, budgets tool output, and moves durable user facts into long-term memory without confusing memory with the current thread.",
+    "DeerFlow treats context as a constructed runtime input rather than a raw transcript. DynamicContextMiddleware injects memory and the date at the agent boundary, while separate mechanisms bind tools and skills, budget tool output, summarize history, and queue durable memory updates.",
   diagram: {
     title: "上下文生命周期",
-    caption: "每轮先构造模型输入，再约束体积；跨过窗口边界的内容被分别送往摘要与长期记忆。",
+    caption: "不同运行边界分别注入、约束和压缩信息；跨过窗口边界的内容再送往摘要与长期记忆。",
     kind: "flow",
     steps: [
-      { label: "动态上下文", detail: "注入时间、文件、技能与身份" },
+      { label: "动态上下文", detail: "首次注入日期与记忆，跨日更新日期" },
       { label: "输出预算", detail: "限制工具结果进入模型的体积" },
       { label: "摘要", detail: "压缩旧历史并保留关键指令" },
       { label: "长期记忆", detail: "跨线程保存稳定且高价值的事实" },
@@ -110,11 +110,11 @@ return None`,
   sections: [
     {
       id: "context-is-built",
-      title: "上下文是每轮构建的输入，不是历史的同义词",
+      title: "上下文不是历史的同义词，而是分层注入的运行输入",
       eyebrow: "心智模型",
       paragraphs: [
-        "聊天历史只回答发生过什么，模型真正需要的上下文还包括现在是什么环境、允许做什么、目标进行到哪一步。DeerFlow 在 before_model 阶段把这些动态信息补入系统提示或状态，让同一份静态 Prompt 能适应不同线程和运行时。",
-        "动态上下文可能包含当前时间、线程工作目录、上传文件、启用技能、工具说明和 Agent 身份。它们不能全部在进程启动时写死：Sandbox 路径按线程变化，技能按 Agent 变化，模型能力也可能按 Run 变化。每轮重新计算，才能避免上一位用户的环境泄露到下一次调用。",
+        "聊天历史只回答发生过什么，模型真正需要的上下文还包括现在是什么日期，以及哪些长期记忆与当前用户有关。固定版本的 DynamicContextMiddleware 运行在 before_agent：首次会话会在第一条 HumanMessage 前插入隐藏的 system-reminder，同一天再次进入时不改消息，跨过午夜后只更新日期提醒。",
+        "上传文件、技能内容、工具 schema 与 Agent 身份并不是 DynamicContextMiddleware 一次性注入的。它们分别来自 uploads 处理、系统提示构建、工具绑定和 runtime config，来源与寿命都不同。把这些路径分开，才能判断某段信息何时进入模型，也不会把“首次会话注入”误写成“每次模型调用都重算”。",
         "Context Engineering 的重点不是塞入更多文字，而是让每一类信息有来源、有寿命、有优先级。系统约束应稳定；用户目标跟随线程；工具结果只在需要时保留；文件内容优先用路径和摘要引用；可重建的信息不要重复占用 token。",
         "当模型表现异常时，应先打印最终送入 provider 的消息，而不是只看数据库里的 Thread。中间件可能已经摘要、过滤、插入或重写内容。你调试的是模型看见的快照，而不是产品保存的全部事实。",
       ],

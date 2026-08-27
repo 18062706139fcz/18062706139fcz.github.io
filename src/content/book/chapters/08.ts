@@ -7,7 +7,7 @@ const chapter: BookChapter = {
   dek: "长时任务可理解，不是因为进程永远不崩，而是因为图状态、Run 记录和有序事件分别留下证据。也必须看清边界：记录可以持久化，活跃执行却仍可能只属于一个进程。",
   englishTitle: "Long-running Work",
   englishSummary:
-    "DeerFlow separates long-running facts into LangGraph checkpoints, RunStore status records, and ordered events for delivery and replay. The pinned implementation still owns each live asyncio task inside one RunManager process: records can survive restart, but automatic cross-worker leasing and takeover are not part of this code path.",
+    "DeerFlow separates long-running facts into LangGraph checkpoints, RunStore status records, and ordered events for delivery and replay. SQLite gateway startup marks persisted active runs without a local task as errors, but each live asyncio task still belongs to one RunManager process; cross-worker leasing and takeover are not implemented.",
   diagram: {
     title: "长时运行的四个观察面",
     caption: "输入、图状态、运行记录和有序事件分别回答不同问题；持久化不等于自动接管。",
@@ -97,7 +97,7 @@ class RunRecord:
       paragraphs: [
         "Checkpoint 保存 Agent 图状态：消息、待办、SandboxState 与其他可序列化字段。RunStore 保存一次执行的管理事实：run_id、状态、时间、模型、统计和最终消息摘要。RunEventStore 保存按序对外事件。三者相关，却不能互相替代。",
         "如果只有 checkpoint，系统知道图走到哪里，却无法快速列出一次 Run 的管理状态；如果只有 RunRecord，知道 success 或 error，却无法还原模型上下文；如果只有事件流，界面能回看过程，却不能继续 LangGraph 状态。",
-        "正常运行时，图推进并写 checkpoint，RunJournal 捕获消息与 token，RunManager 更新进度和终态，事件按序发布。进程异常退出时这些记录可能停在不同边界；固定版本没有自动 reconciler 替你宣布哪份记录获胜。",
+        "正常运行时，图推进并写 checkpoint，RunJournal 捕获消息与 token，RunManager 更新进度和终态，事件按序发布。进程异常退出时这些记录可能停在不同边界；SQLite Gateway 启动会运行一次 reconcile_orphaned_inflight_runs，把没有本地 task 的持久化活跃 Run 标为 error。",
         "因此这里的正确心智模型不是三条时间线自动互相修复，而是三份可核对证据：Checkpoint 回答图保存了什么，RunRecord 回答管理层最后写了什么，事件回答订阅者看到了什么。先分清问题，再决定恢复或人工结算。",
       ],
       snippetId: "08-run-journal",
@@ -120,8 +120,8 @@ class RunRecord:
       eyebrow: "事件",
       paragraphs: [
         "RunEventStore 为每个 Run 保存单调递增序号。SSE 客户端收到事件 id 后，下次可从 after cursor 继续。没有稳定序号，重连只能猜时间戳，重复与遗漏无法区分。",
-        "事件后端可以是内存、JSONL 或数据库，StreamBridge 可以是内存或 Redis。Store 负责 durable list，Bridge 负责实时 publish 和 wait。小部署把二者放在进程内很简单；多 worker 必须使用共享实现，否则订阅请求落到另一台机器就看不到事件。",
-        "保留窗口会裁剪旧事件。客户端游标早于窗口时，服务端发 gap 而不是静默返回不完整历史。前端收到 gap 后重新拉 Thread 与 Run 的持久状态，再从当前尾部订阅。这比假装连续更诚实，也避免 UI 基于缺失片段计算错误状态。",
+        "事件 Store 可以使用内存、JSONL 或数据库，负责 durable list；固定版本实际可用的 Bridge 只有 MemoryStreamBridge，负责实时 publish 和 wait。配置中的 Redis 类型只是预留，工厂会抛出 NotImplementedError，因此它还没有解决多 worker 的实时扇出。",
+        "保留窗口会裁剪旧事件。客户端游标早于 MemoryStreamBridge 的窗口时，服务端记录警告，再从当前最早事件继续；它不会发送显式 gap 事件。客户端仍应按事件 id 去重，但仅凭这条流无法精确判断缺失区间，必要时要重新读取 Thread 与 Run 的持久状态。",
         "终止标记也属于事件协议。它告诉流式订阅者不会再有新事件；wait 接口则查询 RunRecord 的终态。两条路径通常由同一个 worker 结算，却仍应分别检查，因为连接结束与状态成功不是同一个事实。",
       ],
       snippetId: "08-event-store",
@@ -133,7 +133,7 @@ class RunRecord:
       paragraphs: [
         "RunRecord 同时含有可持久化字段和进程内字段。status、时间、模型与统计可以写进 RunStore；task、abort_event 和 abort_action 则只在当前 Python 进程有效。看到数据库中一条 running 记录，不能反推出仍有活跃 asyncio task。",
         "取消也遵循这个边界。RunManager.cancel 只能设置本机 record 的 abort_event 并取消本机 task；路由若从持久层读到记录、却在当前 worker 找不到活跃对象，会返回 cannot be cancelled 的冲突，而不是远程接管。",
-        "这意味着共享数据库、数据库事件存储和 Redis StreamBridge 可以改善多进程可见性，却不会自动生成 owner lease、heartbeat 或 takeover。若部署需要跨 worker 的可靠取消与孤儿恢复，还要增加粘性路由、外部队列，或实现显式的所有权协议。",
+        "共享数据库和数据库事件存储可以改善多进程的持久化可见性，但当前进程内 MemoryStreamBridge 不提供跨 worker 扇出，它们也不会自动生成 owner lease、heartbeat 或 takeover。若部署需要跨 worker 的可靠取消与孤儿恢复，还要增加粘性路由、外部队列，或实现显式的所有权协议。",
         "诚实写出这个缺口比画一个不存在的恢复闭环更重要。Checkpoint 让后续 Run 能继续线程状态，RunStore 让历史可查询；但正在执行的函数是否能跨进程恢复，是另一项尚未由这些接口单独解决的能力。",
       ],
       snippetId: "08-run-record",
@@ -143,7 +143,7 @@ class RunRecord:
       title: "调试长时任务，从事实表开始",
       eyebrow: "排查",
       paragraphs: [
-        "遇到页面一直运行中，先查 RunRecord 的状态和 updated_at，再看当前 worker 是否仍持有同一 run_id 的内存记录与 task，最后查终止事件和前端游标。数据库里长期停在 running、进程里却没有 task，说明需要人工或部署层对账。",
+        "遇到页面一直运行中，先查 RunRecord 的状态和 updated_at，再看当前 worker 是否仍持有同一 run_id 的内存记录与 task，最后查终止事件和前端游标。SQLite Gateway 启动时，reconcile_orphaned_inflight_runs 会把没有本地 task 的 pending 或 running 记录自动结算为 error；其他后端与跨 worker 接管仍需部署层处理。",
         "遇到对话丢步骤，查最新 checkpoint 的 channel values 与 checkpoint id，再对照 Run 的输入和事件序列。不要先从聊天渲染猜测，因为 UI 可能只缺一个 replay 片段，底层状态仍完整。",
         "遇到重复消息，比较事件 seq 与前端 Last-Event-ID。重连会合法地回放尚未消费的事件，消费者必须按 id 去重；若服务端生成了两个不同 seq，再检查是否启动了重复 Run 或重复发布。",
         "最终原则是把观察映射到三份事实：Agent checkpoint 是否正确，Run 管理状态是否正确，事件交付是否连续。日志用于解释这些事实，不替代它们；当前实现的进程内所有权缺口也必须作为部署约束记录下来。",
@@ -151,7 +151,7 @@ class RunRecord:
       bullets: [
         "状态错：查 checkpoint。",
         "运行卡：查 RunStore，再核对当前进程里的 task。",
-        "界面漏：查 event seq、cursor 与 gap。",
+        "界面漏：查 event seq、Last-Event-ID 与保留窗口。",
       ],
       note: "可靠的长时运行不承诺永不失败；它承诺失败后仍能判断发生了什么，并安全地走到终态。",
     },

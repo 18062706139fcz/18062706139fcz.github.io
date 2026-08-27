@@ -93,7 +93,7 @@ async def put(
       paragraphs: [
         "Gateway 暴露两类运行入口。POST /runs 创建后台 Run，立刻返回可查询的记录；POST /runs/stream 同样先创建 Run，但把响应保持为 SSE，让调用方边执行边收到事件。两者不是两套 Agent 逻辑，只是同一个运行资源的两种消费方式。",
         "这层兼容 LangGraph Platform 的协议，前端可以直接使用 LangGraph SDK 的 useStream。协议兼容很重要：DeerFlow 不必在浏览器里重写一套专用的消息循环，Gateway 负责把内部记录翻译成 SDK 已理解的事件、状态和 Content-Location。",
-        "请求体不只包含 messages。它还允许选择 assistant、覆盖 context、指定 checkpoint、选择 stream mode、决定断连后取消还是继续，并设置 multitask strategy。这说明开始一次任务包含运行策略，而不仅是把文本转发给模型。",
+        "请求模型不只包含 messages，还暴露 assistant、context、checkpoint、stream mode、断连处理与 multitask strategy 等字段。但在固定版本的 start_run 中，真正进入执行路径的是 input、config、context、metadata、on_disconnect 与 multitask strategy；checkpoint、延迟和完成后处理仍是兼容字段。接口声明和运行时消费必须分别核对。",
         "鉴权也发生在入口。路由装饰器要求 runs:create 权限，并验证 thread 所有权。Agent 能力再强，也不能越过 Gateway 的身份边界；否则线程历史、文件和沙箱都可能被错误用户复用。",
       ],
       snippetId: "02-create-run",
@@ -105,8 +105,8 @@ async def put(
       paragraphs: [
         "start_run 的职责不是直接 await 模型。它先生成 run_id，应用并发策略，写入 RunStore，再把执行任务交给 RunManager。只有 durable record 建立后，流式消费者才开始等待事件。这个顺序保证即使浏览器马上断开，服务端仍知道刚才启动过什么。",
         "RunRecord 保存状态、时间、模型与调用方 token、消息数量和元数据。运行中它是协调对象，结束后它是审计摘要。前端的正在运行、TUI 的 wait、取消接口和故障恢复都围绕同一个 run_id 工作，而不是各自猜测 Agent 是否还活着。",
-        "并发策略在这里变成具体行为。reject 防止同一线程同时写状态；interrupt 请求活跃运行停止；rollback 面向需要退回上一个稳定点的场景；enqueue 把新输入排在当前运行之后。策略必须在创建 Run 时决定，因为等 Agent 已写入新 checkpoint 再处理冲突就太晚了。",
-        "延迟执行、临时线程完成后删除、断连继续等选项也归 Run 管。它们都影响运行生命周期，却不该污染 Lead Agent 的系统提示。把调度与推理分开，Agent 只需处理当前目标，Gateway 和 Runtime 管理它何时开始、由谁拥有、什么时候收尾。",
+        "并发策略在这里变成具体行为。固定版本实现了 reject、interrupt 和 rollback；enqueue 虽然出现在请求协议中，RunManager 会明确返回 501，尚未实现排队执行。策略必须在创建 Run 时决定，因为等 Agent 已写入新 checkpoint 再处理冲突就太晚了。",
+        "断连后的 cancel 或 continue 已接入 Run 生命周期；after_seconds 与 on_completion=delete 仍只是兼容字段，尚未实现延迟执行和完成后自动删除。它们适合继续归 Run 管，却不能在文档里提前当作现有能力。",
       ],
       snippetId: "02-stream-endpoint",
     },
@@ -128,8 +128,8 @@ async def put(
       eyebrow: "流式",
       paragraphs: [
         "Agent 执行时不断产生 messages、values、自定义事件和状态变化。Gateway 不把这些事件直接从内存写进单个 HTTP socket，而是经过 RunEventStore 与 StreamBridge。前者提供按序记录和回放，后者负责把新事件送到当前订阅者。",
-        "SSE 消费者用事件序号构造可续传游标。浏览器短暂断线后，可以携带 Last-Event-ID 重连并回放保留窗口，而不是重新启动 Run。若游标已经被裁剪，服务端发出明确 gap 事件，前端重新加载 durable thread state，再从保留尾部继续。",
-        "这里有两个完成信号。事件流的终止标记告诉订阅者不会再有新事件；RunStore 的终态告诉其他 worker、wait 接口和恢复任务这次运行已经落定。正常情况下两者一起更新，但系统仍为其中一步失败准备了刷新与对账路径。",
+        "SSE 消费者用事件序号构造可续传游标。浏览器短暂断线后，可以携带 Last-Event-ID 重连并回放保留窗口，而不是重新启动 Run。若游标落后于 MemoryStreamBridge 已保留的最早事件，固定版本只记录警告并从当前最早事件继续，不会额外发送 gap 事件；消费者不能据此精确知道漏掉了多长一段。",
+        "这里有两个完成信号。事件流的终止标记告诉订阅者不会再有新事件；RunStore 的终态告诉 wait 与 list 接口这次运行已经落定。SQLite Gateway 启动时还有一次有限的孤儿清理，但这不等于任意 worker 都能接管仍在执行的 Run。",
         "这种重复看似啰嗦，却避免把用户体验绑死在单个连接上。页面关闭不等于任务消失，SSE 断开也不等于状态丢失。实时事件负责让人看到过程，durable state 负责让系统知道事实。",
       ],
       snippetId: "02-event-contract",

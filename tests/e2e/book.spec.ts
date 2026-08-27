@@ -46,6 +46,16 @@ test.describe("standalone DeerFlow Book", () => {
     await expect(diagram).toContainText("长期记忆");
   });
 
+  test("renders loop and layered concept diagrams", async ({ page }) => {
+    await page.goto("/chapter/03");
+    await expect(page.getByRole("figure", { name: "Lead Agent 循环" })).toHaveClass(/is-loop/);
+
+    await page.goto("/chapter/08");
+    const layers = page.getByRole("figure", { name: "长时运行的四个观察面" });
+    await expect(layers).toHaveClass(/is-layers/);
+    await expect(layers.getByRole("list")).toBeVisible();
+  });
+
   test("backs every chapter four section with real source", async ({ page }) => {
     await page.goto("/chapter/04");
 
