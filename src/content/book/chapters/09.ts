@@ -3,9 +3,9 @@ import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "09",
-  title: "--file 怎样进入，报告怎样出来",
+  title: "文件如何进入 Sandbox 并交付给用户",
   subtitle: "写入磁盘不等于已经交付 Artifact",
-  dek: "教学命令把 sales-notes.pdf 写成 --file，把 sales-review.md 写进目标；真实运行要经过 uploads、workspace、outputs 与虚拟路径映射。报告落盘后还必须通过 present_files 登记进 ThreadState.artifacts，页面才获得可信下载入口。",
+  dek: "sales-notes.pdf 会进入线程的 uploads 目录，Agent 在 workspace 中处理中间文件，并把 sales-review.md 写入 outputs。文件写入后还要通过 present_files 登记到 ThreadState.artifacts，前端才能提供下载入口。",
   englishTitle: "The Sandbox",
   englishSummary:
     "The sandbox is DeerFlow's execution boundary for files and commands. A provider maps each thread to an isolated environment, middleware acquires and propagates its stable identifier, tools operate on virtual paths, and security checks prevent path traversal and sensitive-host access from becoming prompt-level concerns.",
@@ -116,17 +116,17 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
   sections: [
     {
       id: "provider-boundary",
-      title: "现场：文件写成功，为什么右侧文件栏还是空的",
-      eyebrow: "现场",
+      title: "文件存在为什么还不算 Artifact",
+      eyebrow: "Sandbox 与 Artifact",
       visual: {
         kind: "filesystem",
         title: "一个线程里的三类文件空间",
         caption:
-          "uploads 是输入，workspace 是中间现场，outputs 才允许交付；present_files 负责把文件事实升级为 Artifact 事实。",
+          "uploads 保存输入，workspace 保存中间文件，outputs 保存候选交付物；present_files 负责登记 Artifact。",
       },
       paragraphs: [
         "sales-notes.pdf 从 uploads 被读取，Agent 在 workspace 留下调查笔记，最后 write_file 成功写入 /mnt/user-data/outputs/sales-review.md。此时磁盘上已经有报告，但 ThreadState.artifacts 仍可能是空数组，所以前端没有稳定路径知道哪一个文件是最终交付物。",
-        "先给答案：Sandbox 解决“动作在哪里执行、路径能否访问”，Artifact 解决“哪些输出明确交给用户”。文件存在是执行事实，present_files 的 Command 更新 artifacts 是交付事实。两步不能合并，否则所有缓存、日志和中间文件都会意外出现在用户界面。",
+        "Sandbox 规定动作在哪里执行以及可以访问哪些路径；Artifact 表示哪些输出已经明确交给用户。present_files 只登记选定文件，避免缓存、日志和中间草稿出现在用户界面。",
         "DeerFlow 把边界分成两层：Sandbox 抽象命令和文件操作，SandboxProvider 抽象 acquire、get、release 与 shutdown。开发环境可以使用本地实现，完整部署可以使用 Docker/AIO 或远程提供方。Agent 与工具依赖统一接口，不把容器命令写进业务循环。",
         "Provider 以 thread_id 为主要租用键。相同线程的多个 Run 可以复用工作目录，子 Agent 也能通过共享 SandboxState 访问父任务文件。不同线程则获得不同边界，避免临时文件和命令进程互相污染。",
         "抽象并不消除实现差异。Local Provider 在宿主目录执行，并不等于容器隔离；AIO Provider 才把运行放进相应环境。面向不可信输入时不能因为类名叫 Sandbox 就推断拥有强隔离，必须检查实际 provider、权限和部署方式。",
@@ -150,8 +150,8 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
     },
     {
       id: "virtual-paths",
-      title: "状态快照：present_files 前后只多了一项交付事实",
-      eyebrow: "状态快照",
+      title: "present_files 如何更新 ThreadState",
+      eyebrow: "Artifact 登记",
       paragraphs: [
         "调用 present_files 前：outputs 目录含 sales-review.md，messages 里有 write_file 成功结果，但 artifacts=[]。调用时，工具先把输入规范成 outputs 虚拟路径；成功后返回 Command(update={artifacts:[路径], messages:[成功 ToolMessage]})。reducer 合并去重，下一位消费者既有父 Agent，也有读取 thread.values 的前端。",
         "Prompt 和工具统一使用 /mnt/user-data/uploads、/mnt/user-data/workspace 与 /mnt/user-data/outputs 等虚拟路径。模型不应该知道宿主机绝对路径，也不能通过 ../../ 逃出允许根目录。路径解析发生在工具或路径服务层，先规范化，再验证授权范围。",
@@ -163,8 +163,8 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
     },
     {
       id: "security-outside-prompt",
-      title: "失败现场：模型试图展示 uploads 里的原始访谈",
-      eyebrow: "失败现场",
+      title: "为什么 uploads 文件不能直接展示",
+      eyebrow: "路径安全",
       paragraphs: [
         "假设模型把 /mnt/user-data/uploads/sales-notes.pdf 直接传给 present_files。规范化函数会检查真实路径是否属于 outputs_dir，不属于就返回“只能展示 outputs 内文件”的错误。Agent 可以按需要复制经过处理的交付版本到 outputs，但不能绕过边界直接登记上传原件。",
         "系统提示可以告诉模型不要读取密钥，但不能把它当作安全边界。模型可能被提示注入，也可能误判路径。DeerFlow 在 Sandbox 工具和 security 模块中验证路径、命令能力和网络目标，即使模型坚持调用也能拒绝。",
@@ -176,27 +176,27 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
     },
     {
       id: "failure-and-recovery",
-      title: "如果没有 Artifact 登记，前端只能猜哪些文件重要",
-      eyebrow: "如果没有它",
+      title: "前端如何读取已登记的 Artifact",
+      eyebrow: "文件交付",
       paragraphs: [
-        "如果没有 present_files，前端只能扫描整个工作目录：搜索缓存、命令日志和未完成草稿都会被误当成果。如果把“文件写成功”直接等同于交付，Agent 也无法先生成多个中间版本再只选择最终报告。显式登记把创作过程与用户承诺分开。",
+        "present_files 让 Agent 可以生成多个中间版本，再只登记最终报告。前端无需扫描工作目录，也不会把搜索缓存、命令日志或未完成草稿误认为交付物。",
         "前端工具函数直接从 thread.values.artifacts 读取路径，并拼接 thread_id 对应的 Artifact API。它不扫描 Sandbox，也不读取模型自然语言里的路径。HTML、XHTML 与 SVG 等可执行文档由后端响应策略强制下载，以降低同源脚本风险；普通可预览类型才进入内嵌查看流程。",
         "页面切换线程时也依赖这个数组重新选择文件：thread_id 决定请求哪个线程的 Artifact 路由，absolutePath 决定 outputs 内的目标。若只保存一个公共下载 URL，线程权限和路径归属会被揉在一起；由后端按 thread_id 再解析文件，可以在每次读取时重新执行所有权检查。",
         "这也解释了为什么 ToolMessage 不能替代 artifacts。ToolMessage 是给模型继续推理和给聊天展示的执行反馈，可能被摘要；artifacts 是结构化线程状态，由 reducer 合并去重，前端可以稳定读取。两个字段在同一个 Command 中更新，是为了让模型和界面同时得知成功，却各自使用适合自己的表示。",
         "Sandbox 可能启动超时、镜像缺失、磁盘写满、后台进程退出或远程连接中断。Provider 应把这些情况转换为类型清楚的异常，工具层再决定能否返回模型重试。把所有故障压成 command failed，会让 Agent 在错误层面反复尝试。",
         "环境丢失后是否重建取决于任务。纯生成任务可能创建新 Sandbox 继续；依赖未持久化文件的任务则必须明确失败或从 Artifact 恢复。自动重建不能假装旧工作区仍存在，否则模型会基于不存在的文件继续推理。",
         "多 worker 部署还要额外审查 provider 的共享语义。固定版本的核心接口没有提供跨 worker 的 Sandbox 所有权租约；如果远程实现会从多个进程执行回收，锁、幂等 release 与孤儿清理策略必须由该 provider 或部署层补齐，不能从抽象接口自动推导。",
-        "排查时按五层看：ThreadData 是否属于正确用户和线程，provider 是否可用，outputs 文件是否存在，present_files 是否更新 artifacts，前端 Artifact API 是否能读取。sales-review.md 不可见时先确定卡在哪个事实边界，不要一开始就重跑整条 Run。",
+        "sales-review.md 不可见时依次检查：ThreadData 是否属于正确用户和线程、provider 是否可用、outputs 文件是否存在、present_files 是否更新 artifacts，以及前端 Artifact API 是否能读取。确认具体失败位置后再决定是否重跑。",
       ],
       snippetId: "07-frontend-artifacts",
       note: "Sandbox 的目标不是让危险消失，而是把危险动作放进可限制、可观察、可回收的边界。",
     },
     {
       id: "check-understanding",
-      title: "检查你是否真的懂了",
-      eyebrow: "检查理解",
+      title: "本章小结",
+      eyebrow: "自测",
       paragraphs: [
-        "文件链路结束后，我们已经有最终报告。最后一章不再讲内容生成，而是解释任务跑很久、页面断线或进程重启时，系统分别留下了哪些事实。",
+        "文件从 uploads 进入线程空间，经 workspace 和 outputs 处理后，由 present_files 登记为 Artifact。下一章将说明长任务、页面断线和进程重启时系统会保留哪些运行事实。",
       ],
       bullets: [
         "sales-review.md 已写进 outputs，为什么前端仍可能看不到它？",

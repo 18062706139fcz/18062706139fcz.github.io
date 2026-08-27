@@ -3,9 +3,9 @@ import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "08",
-  title: "这条命令何时拆给 Sub-agent",
-  subtitle: "--mode ultra 允许委派，但不会凭空复制另一个 DeerFlow",
-  dek: "当销售复盘可以拆成市场、产品和渠道三项调查时，Lead Agent 才考虑调用 task 工具。子 Agent 获得一段自洽任务、受限工具和共享文件边界，在独立循环里工作后只返回压缩结果。这里重点看‘拆什么、共享什么、收回什么’。",
+  title: "Lead Agent 如何委派给 Sub-agent",
+  subtitle: "子任务拥有独立消息和工具，但只共享必要的运行状态",
+  dek: "销售复盘可以拆成市场、产品和渠道调查时，Lead Agent 可以通过 task 工具创建 Sub-agent。子 Agent 接收完整任务说明、受限工具和必要的线程文件，在独立循环中执行，并把结果返回父 Agent。本章说明委派的输入、共享范围、取消方式和结果格式。",
   englishTitle: "Sub-agents",
   englishSummary:
     "A DeerFlow sub-agent is a bounded agent runtime with its own prompt, tools, skills, turn budget, cancellation state and token accounting. The task tool selects a registered configuration, narrows the assignment, shares only necessary sandbox and thread data, and returns a compact result to the lead agent.",
@@ -111,11 +111,11 @@ state: dict[str, Any] = {
   sections: [
     {
       id: "delegation-is-a-tool-call",
-      title: "现场：把市场因素单独交出去调查",
-      eyebrow: "现场",
+      title: "task 工具如何创建一次委派",
+      eyebrow: "委派入口",
       paragraphs: [
         "Lead Agent 已从 sales-notes.pdf 发现销售、产品和渠道三组线索。市场数据调研相对独立，它可以调用 task 工具，description 写“调查外部市场因素”，prompt 则明确时间范围、需要的证据、可用文件和返回格式。父 Agent 自己继续整理内部访谈。",
-        "先给答案：Sub-agent 适合能写成自洽输入、值得独立跑多轮、结果又能压缩回传的局部任务。只需要读一次文件或调一次 API 时，普通 Tool 更便宜；任务严重依赖父对话里的隐含语境时，留在 Lead Agent 更可靠。",
+        "适合委派的任务需要满足三个条件：输入可以独立说明，需要多轮工具调用，结果可以压缩后返回。只读一次文件或调用一次 API 时应使用普通 Tool；高度依赖父对话隐含信息的任务更适合留在 Lead Agent。",
         "Lead Agent 通过 task 工具发起委派。参数包含简短 description、完整 prompt 和 subagent_type。description 用于进度与记录，prompt 是执行者真正收到的任务，type 则从注册表选择配置。三者分开，避免把 UI 标题当作工作说明。",
         "对模型而言，委派仍是一种工具调用，因此会进入普通的参数校验、权限、事件和 ToolMessage 流程。对运行时而言，它比普通工具更重：需要创建 Agent、装配模型与工具、维护取消状态、统计 token，并可能持续多个轮次。",
         "task_tool 代码片段的输入包含 runtime、description、prompt、subagent_type 与注入的 tool_call_id，输出是字符串或携带状态更新的 Command。下一位消费者仍是父 Agent 的工具结果与状态 reducer。虽然调用形式像普通工具，内部却会创建 SubagentExecutor 并运行另一条 Agent 图。",
@@ -137,23 +137,23 @@ state: dict[str, Any] = {
     },
     {
       id: "narrowed-context",
-      title: "状态快照：父消息很多，子消息最初只有两层",
-      eyebrow: "状态快照",
+      title: "子 Agent 会收到哪些上下文",
+      eyebrow: "上下文隔离",
       paragraphs: [
         "委派前，父 ThreadState.messages 里已有用户目标、sales-notes.pdf 内容、搜索结果和多轮工具调用。子 Agent 的初始 messages 不复制这些历史：第一层是配置 system prompt 与可发现 Skill 的元数据索引，第二层是‘调查市场因素’的 HumanMessage。需要的访谈事实必须写入 prompt 或放入共享文件。",
         "Executor 构建初始 state 时，先解析允许的技能，但不会把所有 SKILL.md 正文急切塞入系统消息。它加入技能发现元数据，完整正文只在 slash activation 或实际读取时加载；随后再追加 task 的 HumanMessage。这样既满足某些 provider 只接受开头一个 SystemMessage 的要求，也避免无关技能吃满窗口。",
         "父线程消息不会整段复制。子 Agent 只收到任务描述、系统边界和可发现能力，从而避免几十轮历史占满窗口，也减少无关用户信息扩散。确实需要的事实应由 Lead Agent 写进 prompt，或放在双方可访问的工作文件中。",
         "SandboxState、ThreadData 与 thread_id 可以从父运行传入。共享这些边界，让子 Agent 能在同一线程空间读取 sales-notes.pdf 或写调查笔记；但共享的是稳定 id、目录范围和状态数据，不是父 Agent 的消息列、模型对象或内部思考。",
-        "技能还可以声明 allowed tools，Executor 在构建初始 state 时据此过滤工具。子 Agent 不会拿到 task 工具，因此不能在内部继续递归委派；这不是靠提示词劝它别做，而是能力列表里根本没有入口。上下文收窄和权限收窄在同一装配阶段完成。",
+        "Skill 可以通过 allowed tools 收窄工具列表。子 Agent 不会获得 task 工具，因此无法继续递归委派。上下文和权限都在 Executor 装配阶段收窄，而不是依赖提示词约束。",
       ],
       snippetId: "06-initial-state",
     },
     {
       id: "independent-loop",
-      title: "失败现场：点击取消，不代表长工具立刻消失",
-      eyebrow: "失败现场",
+      title: "Sub-agent 如何执行和响应取消",
+      eyebrow: "运行生命周期",
       paragraphs: [
-        "Executor 使用 create_agent 构造独立图，再通过 astream 逐步执行。run_config 设置 recursion_limit、callbacks 和调用标签；context 带入 thread_id 与 AppConfig。它不是在主 Agent 当前模型调用里递归生成文字，而是一段真正可观察的子运行。",
+        "Executor 使用 create_agent 构造独立图，并通过 astream 执行。run_config 设置 recursion_limit、callbacks 和调用标签，context 带入 thread_id 与 AppConfig。这是一段独立、可观察的 Agent 运行，不是父模型调用中的嵌套文本生成。",
         "流式 values 让 Executor 收集每轮状态中的 AIMessage，并保留最终回答。捕获消息时按 id 去重，避免同一状态快照重复追加。最终结果只取最后一条 AIMessage 的可读内容，主 Agent 不需要吞下子循环的全部轨迹。",
         "取消是协作式的。片段明确写出 Executor 只在 astream 迭代边界检查 cancel_event；如果搜索工具内部等待远端服务两分钟，这一轮没有产出 chunk，点击取消不会瞬间强杀它。工具返回、抛错或产生下一个边界后，Executor 才观察到取消并设置 CANCELLED。",
         "最大轮次和超时为每个子 Agent 单独配置。子任务耗尽预算不应让主 Run 无声消失；Executor 返回明确状态与错误，Lead Agent 决定重试、换方法、缩小任务或向用户解释。局部失败需要回到上层决策。",
@@ -165,10 +165,10 @@ state: dict[str, Any] = {
     },
     {
       id: "results-not-transcripts",
-      title: "如果没有上下文边界，多 Agent 只会复制混乱",
-      eyebrow: "如果没有它",
+      title: "父 Agent 应接收结果，而不是完整轨迹",
+      eyebrow: "结果交接",
       paragraphs: [
-        "如果每个子 Agent 都复制父线程全部历史，三份调查会各自携带相同的长工具结果、用户隐私和无关思考，token 成本成倍增加，子任务反而不清楚。如果它们都能继续调用 task，委派树还能无限展开，父 Agent 很难追踪谁负责最终结论。",
+        "复制父线程全部历史会让每个子任务携带相同的长工具结果和无关信息，增加 token 成本和信息暴露。禁止子 Agent 继续调用 task 也能限制委派层级，使父 Agent 始终负责最终整合。",
         "子 Agent 完成后，SubagentResult 包含 task_id、状态、最终文本、错误、捕获的 AI 消息与 token 记录。task 工具把适合主 Agent 继续判断的部分转换为 ToolMessage。主 Agent 获得结论和引用路径，而不是被迫重演全部子循环。",
         "大型产物应写入共享 Sandbox。市场子 Agent 可以写一份调查笔记，再在最终文本中说明路径；Lead Agent 按需读取并整合到 sales-review.md。共享文件是稳定交接面，但最终对用户展示仍要由 present_files 登记 Artifact。",
         "并行委派只有在任务互不依赖时才有价值。若 B 必须读取 A 的结论，先后执行更清楚；若多个子 Agent 同时修改同一文件，还需要额外锁或分区。多 Agent 不能自动消除共享状态冲突。",
@@ -179,11 +179,10 @@ state: dict[str, Any] = {
     },
     {
       id: "check-understanding",
-      title: "检查你是否真的懂了",
-      eyebrow: "检查理解",
+      title: "本章小结",
+      eyebrow: "自测",
       paragraphs: [
-        "判断是否委派时，不要先问“能不能并行”，先问输入和输出边界是否能写清。下一章会沿共享 Sandbox 继续追踪调查笔记和最终报告怎样真正走到用户面前。",
-        "一个实用自测是：只把 prompt 和允许读取的文件交给另一位工程师，他能否独立完成？如果仍需要不断追问父 Agent 的隐含想法，就不该委派；如果交付物和验收条件一眼可见，Sub-agent 才真正隔离了复杂度。",
+        "委派前应先写清输入、允许读取的文件、输出格式和验收条件。如果另一位执行者仅凭这些信息无法完成任务，Sub-agent 也会缺少必要上下文。下一章将继续跟踪共享 Sandbox 中的文件如何成为用户可下载的 Artifact。",
       ],
       bullets: [
         "子 Agent 为什么不直接复制父 Agent 关于 sales-notes.pdf 的全部消息？",

@@ -3,14 +3,14 @@ import { teachingCommandTrace } from "../teaching-command";
 
 const chapter: BookChapter = {
   slug: "10",
-  title: "命令跑十分钟后，怎样证明它还活着",
-  subtitle: "同一个 run_id 留下状态、管理、历史与现场四份事实",
-  dek: "教学命令看起来像前台等待的一次调用，真实 DeerFlow 已把它登记成独立 Run。页面重连时，Checkpoint、RunRecord、RunEventStore 与 StreamBridge 分别回答‘做到哪、谁在跑、发生过什么、还能重放什么’；任何一份都不能单独证明 worker 仍活着。",
+  title: "长时间运行如何保存状态与事件",
+  subtitle: "Checkpoint、RunRecord、RunEventStore 和 StreamBridge 各有职责",
+  dek: "页面重连或 worker 退出后，DeerFlow 需要从多类记录判断任务状态。Checkpoint 保存图状态，RunRecord 保存管理状态与租约，RunEventStore 保存可查询事件，StreamBridge 负责实时传输和短期重放。单独查看其中一项，无法证明 Agent task 仍在运行。",
   englishTitle: "Long-running Work",
   englishSummary:
     "DeerFlow separates long-running facts into LangGraph checkpoints, durable RunStore records with worker leases, queryable RunEventStore history, and memory or Redis stream bridges. Redis supports cross-process SSE replay, while expired run leases are atomically reclaimed and finalized as errors rather than silently resumed from checkpoints.",
   commandTrace: teachingCommandTrace(
-    "命令跑了十分钟：run_id 怎样证明它执行到哪、是否仍活着",
+    "长任务：run_id 如何关联状态、事件和实时流",
     "Checkpoint + RunRecord + RunEventStore + StreamBridge",
   ),
   diagram: {
@@ -133,8 +133,8 @@ if config.type == "redis":
   sections: [
     {
       id: "three-timelines",
-      title: "现场：页面说 running，当前 worker 却找不到 task",
-      eyebrow: "现场",
+      title: "running 状态为什么不能证明 Task 存活",
+      eyebrow: "四类记录",
       visual: {
         kind: "runtime-facts",
         title: "同一个 run_id 周围的四份事实",
@@ -142,19 +142,19 @@ if config.type == "redis":
           "图状态、管理状态、事件历史与实时流相互关联，却各自回答不同问题；run_id 只负责把它们对应起来。",
       },
       paragraphs: [
-        "销售复盘已运行十分钟。Agent 已读取 sales-notes.pdf，最后一个页面事件说正在搜索，刷新后 Run API 仍返回 running。这个状态可能由仍然存活的 owner worker 持续续租，也可能只是一个刚过期、尚未被 peer 对账的租约。用户最自然的问题是‘它到底还在不在跑’，而系统必须先说清自己查的是哪一份事实。",
-        "先给答案：Checkpoint 保存图状态；RunRecord 保存管理状态与 owner_worker_id、lease_expires_at；RunEventStore 保存可查询的消息和 trace 事件；StreamBridge 服务正在连接或重连的 SSE 消费者。前两者不是事件流，后两者也不是图 checkpoint。四份事实可以核对，但只有明确的租约和对账逻辑能改变管理终态。",
+        "销售复盘运行十分钟后，Agent 已读取 sales-notes.pdf，但 sales-review.md 还没有生成，Run API 仍返回 running。这个状态可能对应仍在续租的 owner worker，也可能是租约刚过期但 peer 尚未完成对账。判断 task 是否存活还需要检查所有者和租约。",
+        "Checkpoint 保存图状态；RunRecord 保存管理状态、owner_worker_id 和 lease_expires_at；RunEventStore 保存可查询的消息和 trace 事件；StreamBridge 服务 SSE 消费者。run_id 负责关联这些记录，但不会让它们自动保持一致。",
         "Checkpoint 包含消息、待办、SandboxState、artifacts 等可序列化 ThreadState。RunStore 中的记录包含 run_id、状态、时间、统计和最终摘要。RunJournal 把运行中观察到的内容整理后写入 RunEventStore，并可定期报告进度。StreamBridge 则把当前 chunk 交给订阅者。",
         "如果只有 checkpoint，系统知道图走到哪里，却无法快速列出一次 Run 的管理状态；如果只有 RunRecord，知道 success 或 error，却无法还原模型上下文；如果只有事件流，界面能回看过程，却不能继续 LangGraph 状态。",
         "RunJournal 片段的输入是 run_id、thread_id、event_store 和 flush 配置，输出不是图状态，而是一批可查询事件与统计。下一位消费者是事件查询、进度同步或调试工具。它和向浏览器实时推送的 bridge 使用场景不同，即使二者内容有关联。",
-        "因此这里的正确心智模型不是几条时间线自动互相修复，而是四份可核对证据：Checkpoint 回答图保存了什么，RunRecord 回答谁拥有执行权和最后终态，RunEventStore 回答历史留下什么，StreamBridge 回答订阅者正在看到什么。先分清问题，再判断 owner 是否续租、peer 是否完成对账。",
+        "排查时分别回答四个问题：Checkpoint 保存了哪些图状态，RunRecord 由谁持有以及最后状态是什么，RunEventStore 留下了哪些历史，StreamBridge 当前还能重放哪些事件。随后再检查 owner 是否续租、peer 是否完成对账。",
       ],
       snippetId: "08-run-journal",
     },
     {
       id: "checkpoint-backends",
-      title: "状态快照：四份事实在一次崩溃后可能不同步",
-      eyebrow: "状态快照",
+      title: "Worker 崩溃后四类记录如何变化",
+      eyebrow: "持久化后端",
       paragraphs: [
         "崩溃前一刻，Checkpoint 可能已保存‘正在搜索渠道数据’的 messages；RunRecord 最后一次写成 running，并带有即将过期的 lease；RunEventStore 已有前 42 条事件；MemoryStreamBridge 随进程退出消失，而 RedisStreamBridge 仍可能保留带 TTL 的最近窗口。重启后这些结果可以同时成立，不能用一条 running 覆盖其他证据。",
         "make_checkpointer 是异步上下文管理器，支持 memory、sqlite 和 postgres。没有配置时回退 InMemorySaver，适合本地试用；进程退出后状态消失。SQLite 适合单机持久化；Postgres 适合共享服务和多 worker。",
@@ -180,8 +180,8 @@ if config.type == "redis":
     },
     {
       id: "ownership-and-recovery",
-      title: "失败现场：取消请求落到了另一个 worker",
-      eyebrow: "失败现场",
+      title: "多 Worker 环境如何处理取消和过期租约",
+      eyebrow: "所有权",
       paragraphs: [
         "RunRecord 同时含有可持久化字段和进程内字段。status、owner_worker_id、lease_expires_at、模型与统计写进 RunStore；task、start_lock 和 abort_event 只在当前 Python 进程有效。看到数据库中一条 running 记录，必须再判断租约是否有效，不能直接推断本机存在 asyncio task。",
         "多 worker 取消不再只靠碰巧路由到 owner。共享 RunStore 支持持久取消请求：非 owner 可以在租约仍有效时通知 owner，owner heartbeat 或执行路径观察请求后停止；若租约已经过期，peer 通过原子 takeover claim 把孤儿 Run 结算为 error。条件更新防止旧 owner 在失去所有权后覆盖 peer 的终态。",
@@ -193,12 +193,12 @@ if config.type == "redis":
     },
     {
       id: "debug-from-facts",
-      title: "如果没有四份事实分工，恢复就只剩猜测",
-      eyebrow: "如果没有它",
+      title: "如何根据四类记录排查问题",
+      eyebrow: "排障方法",
       paragraphs: [
         "如果只保存聊天消息，系统无法快速判断 Run 是 pending 还是 error；如果只保存 RunRecord，模型下一次不知道工具已经做过什么；如果只有实时 SSE，页面关闭后现场全部消失；如果把 StreamBridge 当持久事件库，内存保留窗口一裁剪就丢掉历史。",
         "遇到页面一直运行中，先查 RunRecord 的状态、owner_worker_id 与 lease_expires_at，再看 owner heartbeat 是否仍在续租，最后查终止收据、StreamGap 与前端游标。reconcile_orphaned_inflight_runs 只扫描过期或 NULL lease，并用原子 claim_for_takeover 防止与刚续租的 owner 竞态。",
-        "这个函数名里的 recovered 仍容易误导。它接管过期记录的结算权，把歧义状态安全写成 error，并通过 delivery receipt 让终态可追踪。它没有调用 agent.astream、没有从 checkpoint 重新创建 task；这里的 recovery 是恢复管理一致性，不是恢复业务执行。",
+        "reconcile_orphaned_inflight_runs 接管过期记录的结算权，把状态写成 error，并留下 delivery receipt。它不会调用 agent.astream，也不会从 checkpoint 重新创建 task。这里恢复的是管理状态一致性，而不是业务执行。",
         "遇到对话丢步骤，查最新 checkpoint 的 channel values 与 checkpoint id，再对照 Run 的输入和事件序列。不要先从聊天渲染猜测，因为 UI 可能只缺一个 replay 片段，底层状态仍完整。",
         "遇到重复消息，要在两条通道内分别查。持久历史用 RunEventStore.seq 判断是否写入了重复事件；实时页面用 Last-Event-ID 和 Bridge 事件 id 判断是否重放。不能把整数 seq 与字符串 Last-Event-ID 直接比较；若各自通道都出现新标识，再检查是否启动了重复 Run 或重复发布。",
         "最终原则是把观察映射到四份事实：Checkpoint 是否正确，Run 租约与管理终态是否正确，RunEventStore 是否留下可查询历史，Memory/Redis StreamBridge 交付是否连续。日志用于解释这些事实，不替代它们；多 worker 还必须同时满足共享数据库、heartbeat、DB 事件和 Redis 等部署约束。",
@@ -214,12 +214,10 @@ if config.type == "redis":
     },
     {
       id: "check-understanding",
-      title: "检查你是否真的懂了",
-      eyebrow: "检查理解",
+      title: "本章小结",
+      eyebrow: "自测",
       paragraphs: [
-        "到这里，同一条 sales-review.md 任务已经从浏览器走到 Run、Agent、上下文、能力、Sub-agent、Sandbox 和运行时事实。能回答下面的问题，就已经拥有一张可用于读源码和排故的 DeerFlow 地图。",
-        "最后请保留一个判断习惯：看到“持久化”“恢复”“流式”这些词时，继续追问持久化的是什么、恢复到哪一层、流给谁看。DeerFlow 固定版本留下了很多可靠证据，但证据、重新执行和高可用接管是三种不同能力。",
-        "分清它们，才不会把 Redis 重放或租约 takeover 误解成 Agent 已经从 checkpoint 自动续跑。",
+        "分析“持久化”“恢复”和“流式”时，应继续确认保存的是哪类数据、恢复发生在哪一层、事件发送给哪个消费者。Checkpoint、Redis 重放和租约 takeover 分别处理图状态、事件交付和管理结算，都不会自动从 checkpoint 续跑 Agent。",
       ],
       bullets: [
         "RunRecord 显示 running，但 lease_expires_at 已经过期时，为什么不能只相信 status 字段？",
