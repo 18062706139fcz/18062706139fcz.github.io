@@ -1976,26 +1976,84 @@ html.no-js .book-code .shiki span {
 }
 
 .book-pager a {
+  position: relative;
   display: grid;
-  gap: 4px;
-  min-height: 96px;
-  padding: 18px;
+  align-content: center;
+  gap: 6px;
+  min-height: 108px;
+  padding: 22px;
+  overflow: hidden;
   border: 1px solid var(--book-line);
+  background: transparent;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.book-pager a::after {
+  position: absolute;
+  right: 22px;
+  bottom: 0;
+  left: 22px;
+  height: 2px;
+  background: var(--book-accent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .book-pager a:last-child {
   text-align: right;
 }
 
+.book-pager a:last-child::after {
+  transform-origin: right;
+}
+
 .book-pager span {
   color: var(--book-muted);
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 11px;
+  font-family: var(--book-sans);
+  font-size: 12px;
+  letter-spacing: 0.025em;
+  transition: color 180ms ease;
 }
 
 .book-pager strong {
-  font-size: 18px;
-  font-weight: 500;
+  font-family: var(--book-sans);
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.book-pager a:focus-visible {
+  border-color: color-mix(in srgb, var(--book-accent) 58%, var(--book-line));
+  background: color-mix(in srgb, var(--book-accent-soft) 74%, transparent);
+  outline: 2px solid var(--book-accent);
+  outline-offset: 3px;
+}
+
+.book-pager a:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .book-pager a:hover {
+    border-color: color-mix(in srgb, var(--book-accent) 48%, var(--book-line));
+    background: color-mix(in srgb, var(--book-accent-soft) 72%, transparent);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+  }
+
+  .book-pager a:hover span {
+    color: var(--book-accent);
+  }
+
+  .book-pager a:hover::after {
+    transform: scaleX(1);
+  }
 }
 
 @media (max-width: 1120px) {
@@ -2362,5 +2420,10 @@ html.no-js .book-code .shiki span {
   .deer-book *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .book-pager a:hover,
+  .book-pager a:focus-visible {
+    transform: none !important;
   }
 }

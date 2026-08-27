@@ -334,6 +334,53 @@ test.describe("standalone DeerFlow Book", () => {
     expect(layerTop).toBe(0);
   });
 
+  test("chapter cards respond to hover and keyboard focus", async ({ browser, page }) => {
+    await page.goto("/chapter/02");
+    const card = page.getByRole("link", {
+      name: /^上一章 · 01 DeerFlow 如何执行一项任务$/,
+    });
+    await card.scrollIntoViewIfNeeded();
+
+    const style = () =>
+      card.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return {
+          background: computed.backgroundColor,
+          border: computed.borderTopColor,
+          outline: computed.outlineStyle,
+          transform: computed.transform,
+        };
+      });
+    const rest = await style();
+    await card.hover();
+    const hovered = await style();
+
+    expect(hovered.background).not.toBe(rest.background);
+    expect(hovered.border).not.toBe(rest.border);
+    expect(hovered.transform).not.toBe("none");
+
+    await card.focus();
+    expect((await style()).outline).not.toBe("none");
+
+    const reduced = await browser.newContext({ reducedMotion: "reduce" });
+    const reducedPage = await reduced.newPage();
+    await reducedPage.goto("/chapter/02");
+    const reducedCard = reducedPage.getByRole("link", {
+      name: /^上一章 · 01 DeerFlow 如何执行一项任务$/,
+    });
+    await reducedCard.hover();
+    const reducedStyle = await reducedCard.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return {
+        duration: Number.parseFloat(computed.transitionDuration) * 1000,
+        transform: computed.transform,
+      };
+    });
+    expect(reducedStyle.duration).toBeLessThanOrEqual(1);
+    expect(reducedStyle.transform).toBe("none");
+    await reduced.close();
+  });
+
   test("disables page transition motion when reduced motion is requested", async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
