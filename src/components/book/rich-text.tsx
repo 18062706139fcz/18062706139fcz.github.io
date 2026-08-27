@@ -11,6 +11,15 @@ type TextRange = {
   start: number;
 };
 
+const CODE_SHAPE =
+  /(?:\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*|[A-Za-z][A-Za-z0-9_]*\(\)|[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+)/g;
+
+export function inferCodeTerms(text: string) {
+  return [...new Set(text.match(CODE_SHAPE) ?? [])].sort(
+    (left, right) => right.length - left.length,
+  );
+}
+
 function renderTerms(text: string, terms: string[], keyPrefix: string): ReactNode[] {
   const orderedTerms = [...new Set(terms.filter(Boolean))].sort(
     (left, right) => right.length - left.length,
@@ -49,27 +58,30 @@ function renderTerms(text: string, terms: string[], keyPrefix: string): ReactNod
 }
 
 export function RichText({ text, highlights = [], terms = [] }: RichTextProps) {
+  const codeTerms = [...terms, ...inferCodeTerms(text)];
   const ranges = highlights
     .map((phrase): TextRange => ({ phrase, start: text.indexOf(phrase) }))
     .filter((range) => range.start >= 0)
     .sort((left, right) => left.start - right.start);
 
-  if (ranges.length === 0) return renderTerms(text, terms, "plain");
+  if (ranges.length === 0) return renderTerms(text, codeTerms, "plain");
 
   const parts: ReactNode[] = [];
   let cursor = 0;
 
   for (const range of ranges) {
     if (range.start < cursor) continue;
-    parts.push(...renderTerms(text.slice(cursor, range.start), terms, `before-${range.start}`));
+    parts.push(
+      ...renderTerms(text.slice(cursor, range.start), codeTerms, `before-${range.start}`),
+    );
     parts.push(
       <mark className="book-key-point" key={`${range.start}-${range.phrase}`}>
-        {renderTerms(range.phrase, terms, `mark-${range.start}`)}
+        {renderTerms(range.phrase, codeTerms, `mark-${range.start}`)}
       </mark>,
     );
     cursor = range.start + range.phrase.length;
   }
 
-  parts.push(...renderTerms(text.slice(cursor), terms, `after-${cursor}`));
+  parts.push(...renderTerms(text.slice(cursor), codeTerms, `after-${cursor}`));
   return parts;
 }
