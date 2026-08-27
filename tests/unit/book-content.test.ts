@@ -67,6 +67,8 @@ describe("standalone DeerFlow Book content", () => {
     expect(chapterCopy("02")).not.toContain("服务端发出明确 gap 事件");
     expect(chapterCopy("02")).toContain("enqueue");
     expect(chapterCopy("02")).toContain("尚未实现");
+    expect(chapterCopy("02")).toContain("stream_subgraphs");
+    expect(chapterCopy("02")).toContain("interrupt_before");
     expect(chapterCopy("04")).not.toContain("每轮重新计算");
     expect(chapterCopy("04")).toContain("首次会话");
     expect(chapterCopy("08")).not.toContain("StreamBridge 可以是内存或 Redis");

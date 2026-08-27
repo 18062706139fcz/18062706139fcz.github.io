@@ -93,7 +93,7 @@ async def put(
       paragraphs: [
         "Gateway 暴露两类运行入口。POST /runs 创建后台 Run，立刻返回可查询的记录；POST /runs/stream 同样先创建 Run，但把响应保持为 SSE，让调用方边执行边收到事件。两者不是两套 Agent 逻辑，只是同一个运行资源的两种消费方式。",
         "这层兼容 LangGraph Platform 的协议，前端可以直接使用 LangGraph SDK 的 useStream。协议兼容很重要：DeerFlow 不必在浏览器里重写一套专用的消息循环，Gateway 负责把内部记录翻译成 SDK 已理解的事件、状态和 Content-Location。",
-        "请求模型不只包含 messages，还暴露 assistant、context、checkpoint、stream mode、断连处理与 multitask strategy 等字段。但在固定版本的 start_run 中，真正进入执行路径的是 input、config、context、metadata、on_disconnect 与 multitask strategy；checkpoint、延迟和完成后处理仍是兼容字段。接口声明和运行时消费必须分别核对。",
+        "请求模型不只包含 messages，还暴露 assistant、context、checkpoint、stream mode、断连处理与 multitask strategy 等字段。固定版本的 start_run 会消费 assistant_id、input、config、context、metadata、stream_mode、stream_subgraphs、interrupt_before、interrupt_after、on_disconnect 与 multitask strategy；checkpoint、延迟和完成后处理仍是兼容字段。接口声明和运行时消费必须分别核对。",
         "鉴权也发生在入口。路由装饰器要求 runs:create 权限，并验证 thread 所有权。Agent 能力再强，也不能越过 Gateway 的身份边界；否则线程历史、文件和沙箱都可能被错误用户复用。",
       ],
       snippetId: "02-create-run",
