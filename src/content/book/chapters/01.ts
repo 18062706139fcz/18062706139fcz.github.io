@@ -23,6 +23,26 @@ const chapter: BookChapter = {
   englishMap: ["User goal", "Lead agent", "Extensible capabilities", "Durable output"],
   snippets: [
     {
+      id: "01-sdk-factory",
+      language: "python",
+      label: "agents/factory.py · create_deerflow_agent",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/factory.py",
+      code: `def create_deerflow_agent(
+    model: BaseChatModel,
+    tools: list[BaseTool] | None = None,
+    *,
+    system_prompt: str | None = None,
+    middleware: list[AgentMiddleware] | None = None,
+    features: RuntimeFeatures | None = None,
+    extra_middleware: list[AgentMiddleware] | None = None,
+    plan_mode: bool = False,
+    state_schema: type | None = None,
+    checkpointer: BaseCheckpointSaver | None = None,
+    name: str = "default",
+) -> CompiledStateGraph:`,
+    },
+    {
       id: "01-agent-factory",
       language: "python",
       label: "lead_agent/agent.py · tool assembly",
@@ -44,6 +64,28 @@ final_tools, setup = _assemble_deferred(filtered, enabled=resolved_app_config.to
     command: dict[str, Any] | None = Field(default=None, description="LangGraph Command")
     metadata: dict[str, Any] | None = Field(default=None, description="Run metadata")`,
     },
+    {
+      id: "01-run-context",
+      language: "python",
+      label: "runtime/runs/worker.py · RunContext",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/runs/worker.py",
+      code: `@dataclass(frozen=True)
+class RunContext:
+    """Infrastructure dependencies for a single agent run.
+
+    Groups checkpointer, store, and persistence-related singletons so that
+    \`run_agent\` (and any future callers) receive one object instead of a
+    growing list of keyword arguments.
+    """
+
+    checkpointer: Any
+    store: Any | None = field(default=None)
+    event_store: Any | None = field(default=None)
+    run_events_config: Any | None = field(default=None)
+    thread_store: Any | None = field(default=None)
+    app_config: AppConfig | None = field(default=None)`,
+    },
   ],
   sections: [
     {
@@ -56,6 +98,7 @@ final_tools, setup = _assemble_deferred(filtered, enabled=resolved_app_config.to
         "这也解释了仓库为什么同时存在 Gateway、Lead Agent、中间件、技能、子 Agent、Sandbox 和持久化模块。它们不是为了把简单问题复杂化，而是分别回答长时任务必然遇到的问题：请求从哪里进来，当前状态是什么，能力如何扩展，危险动作在哪里执行，任务如何拆分，结果怎样保存。",
         "阅读 DeerFlow 时，最容易犯的错是寻找一条唯一的业务主链。更准确的读法是寻找边界：Gateway 管协议和运行；Agent 管决策；中间件管每轮前后的横切逻辑；工具管动作；Sandbox 管隔离；Runtime 管事件和恢复。这些边界拼起来才是产品。",
       ],
+      snippetId: "01-sdk-factory",
       note: "一句话心智模型：DeerFlow = 模型的判断力 + Harness 的持续执行能力。",
     },
     {
@@ -97,6 +140,7 @@ final_tools, setup = _assemble_deferred(filtered, enabled=resolved_app_config.to
         "多步骤但确定：普通工作流可能更容易验证。",
         "开放目标、长时执行、工具密集：DeerFlow 的 Harness 开始占优势。",
       ],
+      snippetId: "01-run-context",
     },
     {
       id: "reading-map",

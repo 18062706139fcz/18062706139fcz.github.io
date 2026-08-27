@@ -49,6 +49,42 @@ return default_model_name`,
         cfg.update(context)
     return cfg`,
     },
+    {
+      id: "03-middleware-order",
+      language: "python",
+      label: "lead_agent/agent.py · middleware order",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/lead_agent/agent.py",
+      code: `resolved_app_config = app_config or get_app_config()
+middlewares = build_lead_runtime_middlewares(app_config=resolved_app_config, lazy_init=True)
+
+# Always inject current date (and optionally memory) as <system-reminder> into the
+# first HumanMessage to keep the system prompt fully static for prefix-cache reuse.
+from deerflow.agents.middlewares.dynamic_context_middleware import DynamicContextMiddleware
+
+middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=resolved_app_config))
+
+# Add summarization middleware if enabled
+summarization_middleware = _create_summarization_middleware(app_config=resolved_app_config)
+if summarization_middleware is not None:
+    middlewares.append(summarization_middleware)`,
+    },
+    {
+      id: "03-thread-state",
+      language: "python",
+      label: "agents/thread_state.py · ThreadState",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/thread_state.py",
+      code: `class ThreadState(AgentState):
+    sandbox: NotRequired[SandboxState | None]
+    thread_data: NotRequired[ThreadDataState | None]
+    title: NotRequired[str | None]
+    artifacts: Annotated[list[str], merge_artifacts]
+    todos: Annotated[list | None, merge_todos]
+    uploaded_files: NotRequired[list[dict] | None]
+    viewed_images: Annotated[dict[str, ViewedImageData], merge_viewed_images]  # image_path -> {base64, mime_type}
+    promoted: Annotated[PromotedTools | None, merge_promoted]`,
+    },
   ],
   sections: [
     {
@@ -85,6 +121,7 @@ return default_model_name`,
         "自定义中间件可以被注入，但不能假设自己是唯一处理者。它应声明需要的 state 字段，使用 runtime context 获取请求信息，并返回局部状态补丁。若直接改全局对象或依赖某个模糊位置，升级内置链时就会出现隐蔽冲突。",
         "最实用的调试方法是把一次异常行为映射到中间件边界：模型没看到上传文件，查 Uploads 之前是否有 thread data；旧消息没有摘要，查 trigger 与消息预算；工具异常把 Run 打崩，查错误处理中间件是否在澄清之前。顺序本身就是证据。",
       ],
+      snippetId: "03-middleware-order",
     },
     {
       id: "state-is-contract",
@@ -96,6 +133,7 @@ return default_model_name`,
         "这种限制带来一个重要收益：进程重启后，新的 worker 能读取 checkpoint 并继续理解线程。若状态里塞满闭包、客户端和锁，内存中运行看似方便，恢复时却无从还原。可序列化不是存储细节，而是长时 Agent 的架构约束。",
         "状态也需要所有权。Lead Agent 可以更新主线程目标和产出；子 Agent 获得收窄后的任务与必要的 sandbox/thread data，但不会自动取得所有父状态。边界越明确，委派越不容易把无关记忆、权限或巨大上下文带过去。",
       ],
+      snippetId: "03-thread-state",
     },
     {
       id: "how-the-loop-stops",

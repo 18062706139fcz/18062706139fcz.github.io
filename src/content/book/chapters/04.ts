@@ -52,6 +52,60 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
     preserve_recent_skill_tokens_per_skill=config.preserve_recent_skill_tokens_per_skill,
 )`,
     },
+    {
+      id: "04-skill-preservation",
+      language: "python",
+      label: "summarization_middleware.py · preserve skills",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py",
+      code: `for bundle in reversed(bundles):
+    if kept >= self._preserve_recent_skill_count:
+        break
+    if bundle.skill_key in seen_skill_keys:
+        continue
+    if bundle.skill_tool_tokens > self._preserve_recent_skill_tokens_per_skill:
+        continue
+    if total_tokens + bundle.skill_tool_tokens > self._preserve_recent_skill_tokens:
+        continue
+
+    selected.append(bundle)
+    total_tokens += bundle.skill_tool_tokens
+    kept += 1
+    seen_skill_keys.add(bundle.skill_key)`,
+    },
+    {
+      id: "04-tool-output-budget",
+      language: "python",
+      label: "tool_output_budget_middleware.py · awrap_tool_call",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/tool_output_budget_middleware.py",
+      code: `result = await handler(request)
+if not self._config.enabled:
+    return result
+if not _needs_budget(result, self._config):
+    return result
+outputs_path = _resolve_outputs_path(request)
+return await asyncio.to_thread(_patch_result, result, self._config, outputs_path)`,
+    },
+    {
+      id: "04-memory-queue",
+      language: "python",
+      label: "memory_middleware.py · durable memory queue",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/agents/middlewares/memory_middleware.py",
+      code: `user_id = get_effective_user_id()
+queue = get_memory_queue()
+queue.add(
+    thread_id=thread_id,
+    messages=filtered_messages,
+    agent_name=self._agent_name,
+    user_id=user_id,
+    correction_detected=correction_detected,
+    reinforcement_detected=reinforcement_detected,
+)
+
+return None`,
+    },
   ],
   sections: [
     {
@@ -88,6 +142,7 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
         "技能保留仍有上限，因为完整复制所有 SKILL.md 会让压缩失去意义。合理做法是保留当前任务真正启用的最近技能，并让模型在需要时重新读取其他技能。技能系统提供按需加载，摘要系统提供有限保真，两者必须配合。",
         "自定义技能作者也应减少无关篇幅，把不可违反的约束放在清楚标题下，并用稳定路径引用大段参考材料。上下文系统能保护重要内容，却无法替作者判断每一句都同等重要。写得越聚焦，跨多轮运行越可靠。",
       ],
+      snippetId: "04-skill-preservation",
     },
     {
       id: "tool-output-budget",
@@ -99,6 +154,7 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
         "错误输出同样需要预算。编译失败可能喷出巨大堆栈，网页工具可能返回错误页 HTML。如果错误处理中间件把所有内容塞回上下文，Agent 会在重复重试中迅速耗尽窗口。限制长度并保留错误类型、命令和尾部信息通常更有用。",
         "调预算时不要只追求更小。截断过度会让模型看不到关键证据，开始猜测或重复调用。应观察具体工具的返回分布，给搜索、命令和文件读取不同上限，并通过路径让模型能分段读取，而不是一次吞下全部。",
       ],
+      snippetId: "04-tool-output-budget",
     },
     {
       id: "memory-is-not-history",
@@ -110,6 +166,7 @@ async def abefore_agent(self, state, runtime: Runtime) -> dict | None:
         "摘要与记忆经常被混淆。摘要服务当前 Thread，目标是让同一任务继续；记忆服务未来 Thread，目标是减少用户重复解释。前者保留控制流和近期证据，后者只保留稳定、高价值事实。把摘要直接当记忆，会把旧任务的临时状态带到新任务。",
         "最安全的记忆设计包含可见性和可删除性。用户应能知道系统记住了什么，错误事实应能修正或移除。技术上也要让记忆存储与 checkpoint 分离：清理一个线程不必抹掉全部偏好，关闭记忆也不影响 Run 的恢复能力。",
       ],
+      snippetId: "04-memory-queue",
       note: "历史回答过去说过什么；摘要回答当前任务还需要什么；记忆回答未来任务仍值得知道什么。",
     },
   ],

@@ -49,6 +49,41 @@ async def create_run(thread_id: str, body: RunCreateRequest, request: Request) -
     record = await start_run(body, thread_id, request)
     return _record_to_response(record)`,
     },
+    {
+      id: "02-agent-stream",
+      language: "python",
+      label: "runtime/runs/worker.py · graph stream",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/runs/worker.py",
+      code: `single_mode = lg_modes[0]
+async for chunk in agent.astream(graph_input, config=runnable_config, stream_mode=single_mode):
+    if record.abort_event.is_set():
+        logger.info("Run %s abort requested — stopping", run_id)
+        break
+    llm_error_fallback_message = llm_error_fallback_message or _extract_llm_error_fallback_message(chunk)
+    sse_event = _lg_mode_to_sse_event(single_mode)
+    await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))`,
+    },
+    {
+      id: "02-event-contract",
+      language: "python",
+      label: "runtime/events/store/base.py · RunEventStore",
+      sourceUrl:
+        "https://github.com/bytedance/deer-flow/blob/8fca56cf434bf0a70cc6b195b5a6074c7ee22eb4/backend/packages/harness/deerflow/runtime/events/store/base.py",
+      code: `@abc.abstractmethod
+async def put(
+    self,
+    *,
+    thread_id: str,
+    run_id: str,
+    event_type: str,
+    category: str,
+    content: str | dict = "",
+    metadata: dict | None = None,
+    created_at: str | None = None,
+) -> dict:
+    """Write an event, auto-assign seq, return the complete record."""`,
+    },
   ],
   sections: [
     {
@@ -85,6 +120,7 @@ async def create_run(thread_id: str, body: RunCreateRequest, request: Request) -
         "工具可能产生两类结果：给模型继续推理的数据，以及给用户交付的 Artifact。搜索结果通常回到上下文；生成的报告或图片写入 Sandbox，并由展示工具登记。模型看到的是路径和摘要，界面看到的是可预览的文件对象。",
         "一次 Run 可能包含很多次模型调用和工具调用，但它们共享线程状态与运行记录。长任务不是一个巨大函数，而是状态在图节点间一次次被读取、更新和检查。这个结构给摘要、取消、限制和恢复留下了明确插入点。",
       ],
+      snippetId: "02-agent-stream",
     },
     {
       id: "events-have-two-jobs",
@@ -96,6 +132,7 @@ async def create_run(thread_id: str, body: RunCreateRequest, request: Request) -
         "这里有两个完成信号。事件流的终止标记告诉订阅者不会再有新事件；RunStore 的终态告诉其他 worker、wait 接口和恢复任务这次运行已经落定。正常情况下两者一起更新，但系统仍为其中一步失败准备了刷新与对账路径。",
         "这种重复看似啰嗦，却避免把用户体验绑死在单个连接上。页面关闭不等于任务消失，SSE 断开也不等于状态丢失。实时事件负责让人看到过程，durable state 负责让系统知道事实。",
       ],
+      snippetId: "02-event-contract",
     },
     {
       id: "stop-and-settle",

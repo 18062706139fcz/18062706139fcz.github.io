@@ -49,7 +49,7 @@ export function CodeExcerpt({
   return (
     <figure className={`book-code${compact ? " is-compact" : ""}`}>
       <figcaption>
-        <a href={snippet.sourceUrl}>
+        <a aria-label={`查看 ${snippet.label} 源码`} href={snippet.sourceUrl}>
           <span>{snippet.label}</span>
           <ExternalLink aria-hidden="true" size={12} />
         </a>
