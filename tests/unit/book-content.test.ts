@@ -36,9 +36,19 @@ describe("standalone DeerFlow Book content", () => {
       "07",
       "08",
     ]);
+    const hanCounts = Object.fromEntries(
+      chapters.map((chapter) => [
+        chapter.slug,
+        chapterCopy(chapter.slug).match(/[\u3400-\u9fff]/g)?.length ?? 0,
+      ]),
+    );
+    expect(
+      Object.entries(hanCounts).filter(([, count]) => count < 2500),
+      `every chapter should contain at least 2,500 Han characters; actual counts: ${JSON.stringify(hanCounts)}`,
+    ).toEqual([]);
+
     for (const chapter of chapters) {
       const copy = chapterCopy(chapter.slug);
-      expect(copy.match(/[\u3400-\u9fff]/g)?.length ?? 0).toBeGreaterThanOrEqual(2500);
       expect(chapter.sections.length).toBeGreaterThanOrEqual(4);
       expect(chapter.snippets.length).toBeGreaterThanOrEqual(4);
       expect(chapter.snippets.length).toBeLessThanOrEqual(5);

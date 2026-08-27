@@ -131,6 +131,8 @@ async def put(
         "start_run 成功后，多出一条 RunRecord：它把新 run_id 关联到 thread_id，状态进入 pending 或 running，并保存这次运行的配置摘要。RunManager 的内存表里还会关联 task 与 abort_event。流式路由拿到 record 后，才让 sse_consumer 订阅 bridge；因此 SSE 连接追踪的是已经存在的 Run，而不是边读 socket 边临时猜身份。",
         "worker 接手后，run_agent 创建 runtime context、Lead Agent 和 runnable_config，再调用 agent.astream。代码片段中每个 chunk 先检查 abort_event，然后被序列化并发布到 bridge。chunk 的下一位消费者是 SSE；与此同时 journal 和事件存储会记录另一类可查询事实，第 8 章会把两条通道分开。",
         "到了报告生成阶段，图状态可能出现 ToolMessage 和 artifacts，但 RunRecord 不会因此变成整份 ThreadState。RunRecord 只需要保存管理状态和摘要；图的细粒度消息由 checkpoint 体系管理；事件由事件存储或 StreamBridge 管理。不同数据分开，查询“有哪些 Run”才不必加载全部模型上下文。",
+        "再看一次最容易混淆的字段方向。input.messages 会成为 graph_input，config 会形成 RunnableConfig，context 会成为运行时选择，metadata 留在 Run 管理侧，stream_mode 决定 astream 产出的 chunk 类型。它们虽然都在同一个 HTTP body 里，却不会被整包发送给模型；每一部分都有不同消费者。",
+        "把时序写成钟表更直观：零毫秒时 Gateway 收到请求；先完成鉴权和规范化；随后 RunRecord 落入 Store；create_task 只安排协程，事件循环下一次调度才真正进入 run_agent；SSE consumer 则已经可以等待这个 run_id。任何一步失败，都应更新同一 Run 的状态，而不是再造一条看似成功的响应。",
       ],
       snippetId: "02-event-contract",
     },
@@ -143,6 +145,7 @@ async def put(
         "流式模式最容易造成误会。浏览器收到一段 AIMessage，并不代表 Run 已完成；它可能只是模型说明即将搜索。收到工具事件也不等于 sales-review.md 已登记。只有执行循环停止、worker 完成结算、RunRecord 写入终态，并向 bridge 发布 end 后，调用方才得到完整的结束语义。",
         "stream_mode 决定 chunk 的形状，stream_subgraphs 决定是否包含子图路径；前端启用 streamSubgraphs 后，后续 Sub-agent 的事件才有机会沿同一条流呈现。streamResumable 则让 SDK 在连接层使用可恢复的流协议，但恢复的是事件读取位置，不是重新创建或接管 Agent task。",
         "如果页面断开而 on_disconnect 选择 continue，后台 task 可以继续；选择 cancel 时会触发停止路径。这里的“继续”依赖原 worker 仍活着，并不意味着任意新进程都能从数据库接管。接口消费方式改变的是等待和观察，不改变执行所有权。",
+        "/runs/wait 也不应被理解成同步执行模型。它仍然先创建后台 Run，再由等待逻辑观察终态；区别只是 HTTP 调用方愿意把连接保持到结算完成。这样 cancel、事件、RunStore 和 Agent 图仍共用同一条主链，不会因为客户端选择等待方式而产生另一套生命周期。",
       ],
     },
     {
@@ -162,6 +165,8 @@ async def put(
       eyebrow: "检查理解",
       paragraphs: [
         "这一章最重要的不是记住路由名，而是能按时间顺序说出数据如何换手。下一章进入 run_agent 内部，解释模型调用工具后为什么还会再回到模型。",
+        "复述时请刻意使用四个主语：浏览器提交、Gateway 登记、当前 worker 执行、SSE consumer 观察。不要说成“前端启动 Agent”或“RunRecord 在后台运行”；精确主语能直接暴露你是否把协议资源和进程内对象混在了一起。",
+        "能画出这四者之间的箭头，并标明每一步写入的新事实，比记住任何一个函数签名都更重要。",
       ],
       bullets: [
         "HTTP 创建请求已经返回 200，为什么 sales-review.md 仍可能完全没有开始生成？",
