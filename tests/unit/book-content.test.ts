@@ -107,6 +107,22 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(trace).toContain("agent.astream");
   });
 
+  test("names Chapter 01 transitions directly instead of asking readers to decode upgrades", () => {
+    const chapter = getChapter("01")!;
+    const titles = chapter.sections.map((section) => section.title);
+
+    expect(titles.join("\n")).not.toMatch(/第[一二三四五六七八九十]+次升级/);
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        "从一次模型调用到 Agent 循环",
+        "长任务为什么需要一条 Run",
+        "ThreadState 把任务进度放在一个地方",
+        "Sandbox 把文件操作关进明确边界",
+        "Artifact 只交付 Agent 明确选中的文件",
+      ]),
+    );
+  });
+
   test("orders the end-to-end chapter by runtime progression", () => {
     const trace = chapterCopy("02");
     const orderedTerms = [

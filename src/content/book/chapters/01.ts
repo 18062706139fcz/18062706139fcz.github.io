@@ -60,13 +60,13 @@ const chapter: BookChapter = {
       paragraphs: [
         "用户上传 sales-notes.pdf，里面是销售团队的访谈记录。他希望系统找出销售额下滑的主要原因，必要时上网核对行业数据，最后生成 sales-review.md。这个要求看起来像一句普通提示词，实际包含了读取附件、规划调查、调用搜索工具、整理证据、写入文件和交付下载地址。",
         "如果只调用一次大模型，输入只能是当时塞进上下文的文字，输出也只是一段响应。模型可以写出一篇像报告的文本，却不知道文件位于哪里，不能自行决定什么时候检索，也没有一个可靠位置保存中间结论。请求中断以后，更没有 run_id 让系统继续查询这项工作。",
-        "因此，本章不从目录结构开始，而是从缺口开始：每当这项任务多出一个要求，我们才引入一个概念。读到最后，DeerFlow 不再是一堆陌生名词，而是一层套在模型外面的运行结构。",
+        "因此，本章不从目录结构开始，而是顺着任务往前走：模型要反复使用工具，所以需要 Agent；任务不能依赖浏览器连接，所以需要 Run；执行过程要保存进度，所以需要 ThreadState；工具要安全读写文件，所以需要 Sandbox；最终文件要明确交给用户，所以需要 Artifact。后面每一节只解决其中一个问题。",
       ],
-      highlights: ["每当这项任务多出一个要求，我们才引入一个概念。"],
+      highlights: ["后面每一节只解决其中一个问题。"],
     },
     {
       id: "model-to-agent",
-      title: "第一次升级：让模型能够反复使用工具",
+      title: "从一次模型调用到 Agent 循环",
       eyebrow: "Agent",
       snippetId: "agent-factory",
       snippetAfterParagraph: 2,
@@ -76,7 +76,7 @@ const chapter: BookChapter = {
         caption: "模型判断下一步；工具改变外部世界；结果回到状态，直到模型认为任务完成。",
       },
       paragraphs: [
-        "最小的 Agent 可以理解为一个循环：把目标和当前状态交给模型，模型或者直接回答，或者选择一个工具；工具结果写回消息，模型再判断下一步。为了完成报告，它可能先读附件，再搜索市场数据，然后写草稿，最后检查输出文件。",
+        "一次模型调用只能得到一次输出，做不完“读附件、查资料、写报告”这串动作。最小的 Agent 因此是一段循环：把目标和当前状态交给模型，模型或者直接回答，或者选择一个工具；工具结果写回消息，模型再判断下一步。为了完成报告，它可能先读附件，再搜索市场数据，然后写草稿，最后检查输出文件。",
         "DeerFlow 的 Agent 工厂没有只接收 model。它还要接收 tools、middleware、state_schema 和 checkpointer，因为一次可运行的 Agent 需要知道能做什么、每一步怎样被拦截、状态长什么样，以及状态怎样保存。先看函数签名，不必急着理解每个参数。",
         "create_deerflow_agent 返回的不是一段最终文字，而是 CompiledStateGraph。model 提供推理，tools 提供动作，middleware 包住模型与工具调用，state_schema 规定共享状态，checkpointer 负责图状态的持久化。它们共同组成循环，但职责没有揉成一个大类。",
         "这也解释了 DeerFlow 为什么自称 Super Agent Harness。Agent 是会判断下一步的执行循环；Harness 是把循环装配起来并提供运行条件的外壳。DeerFlow 的价值主要在后者：让同一套 Agent 能被网页启动、被事件流观察、在 Sandbox 里工作，并把结果变成用户可见的 Artifact。",
@@ -84,12 +84,12 @@ const chapter: BookChapter = {
     },
     {
       id: "why-run",
-      title: "第二次升级：一次执行要有自己的身份",
+      title: "长任务为什么需要一条 Run",
       eyebrow: "Run",
       snippetId: "run-request",
       snippetAfterParagraph: 2,
       paragraphs: [
-        "Agent 循环可能运行几分钟，浏览器连接却随时会刷新或断开。如果执行只属于那条 HTTP 连接，页面一关，系统就很难回答“刚才的报告还在跑吗”“能不能取消”“失败发生在哪一步”。因此 DeerFlow 在真正调用模型之前，先创建一条 Run。",
+        "Agent 循环解决了多步工作，却带来一个新问题：它可能运行几分钟，浏览器连接却随时会刷新或断开。如果执行只属于那条 HTTP 连接，页面一关，系统就很难回答“刚才的报告还在跑吗”“能不能取消”“失败发生在哪一步”。因此 DeerFlow 在真正调用模型之前，先创建一条 Run。",
         "Run 是一次执行，不是一段对话。相同 thread 可以先运行一次生成初稿，再运行一次按新数据修订；它们共享对话背景，却应该有不同的 run_id、状态、开始时间和事件。Gateway 用 RunCreateRequest 把启动一次执行所需的数据收在一起。",
         "RunCreateRequest 里的 input 是图输入，command 用于继续或控制 LangGraph，metadata 保存随 Run 查询的附加信息。请求通过校验后，系统会建立 RunRecord，再把执行交给 worker。客户端拿到记录只代表任务已经受理，并不代表 sales-review.md 已经生成。",
         "把 Run 和连接分开以后，查询、取消、重连才有稳定目标。SSE 可以观察一条 Run，普通接口也可以只创建 Run；两种入口最终管理的是同一种执行，而不是两套 Agent。第 02 章会沿这条路径看到 start_run 和 worker。",
@@ -97,7 +97,7 @@ const chapter: BookChapter = {
     },
     {
       id: "thread-and-state",
-      title: "第三次升级：把任务中的工作事实集中起来",
+      title: "ThreadState 把任务进度放在一个地方",
       eyebrow: "State",
       snippetId: "thread-state",
       snippetAfterParagraph: 2,
@@ -109,7 +109,7 @@ const chapter: BookChapter = {
       },
       visualAfterSnippet: true,
       paragraphs: [
-        "一条 Run 需要读写很多东西：消息、附件、待办、子任务、摘要和准备交付的文件。若每个 Middleware 和工具都各存一份，很快会出现彼此不一致的状态。DeerFlow 因而让 Agent 图围绕 ThreadState 工作。",
+        "Run 给一次执行分配了身份，却没有说明执行中的消息、附件、待办和文件应该放在哪里。若每个 Middleware 和工具都各存一份，很快会出现彼此不一致的状态。DeerFlow 因而让 Agent 图围绕 ThreadState 工作。",
         "ThreadState 可以把它理解成“这个 thread 中，Agent 当前能看到并继续修改的业务状态”。它继承消息状态，同时增加 Sandbox、artifacts、todos、goal、uploaded_files、delegations 等字段。字段旁边的 reducer 决定新结果怎样与旧值合并。",
         "ThreadState 中的 artifacts 只是已登记的文件路径列表，uploaded_files 是用户带入的附件，delegations 记录 Sub-agent 委派，summary_text 保存压缩后的上下文。它们共同描述 sales-review 线程的工作进展，但不负责创建数据库连接或事件后端。",
         "这里要区分 thread 与 Run。thread 是连续工作空间，允许多次执行共享消息和工作状态；Run 是其中一次有起止时间的尝试。用户要求修改报告时，通常是在同一个 thread 里再建一条 Run，而不是把上一条 Run 神奇地重新打开。",
@@ -142,7 +142,7 @@ const chapter: BookChapter = {
     },
     {
       id: "sandbox-boundary",
-      title: "第四次升级：让工具在明确的文件边界内工作",
+      title: "Sandbox 把文件操作关进明确边界",
       eyebrow: "Sandbox",
       snippetId: "sandbox-interface",
       snippetAfterParagraph: 2,
@@ -153,7 +153,7 @@ const chapter: BookChapter = {
           "附件进入 uploads，工具在 workspace 中处理，最终文件写入 outputs；只有登记后才成为页面里的 Artifact。",
       },
       paragraphs: [
-        "报告任务不能只在消息里完成。Agent 要读取 sales-notes.pdf，可能运行脚本清洗数据，还要把最终内容写到 /mnt/user-data/outputs/sales-review.md。直接让工具使用 Gateway 主机的任意文件系统既危险，也无法适配本地、容器或远程执行环境。",
+        "ThreadState 可以记住附件和文件路径，却不能替工具真正读取文件或运行脚本。报告任务仍要读取 sales-notes.pdf、清洗数据，并把最终内容写到 /mnt/user-data/outputs/sales-review.md。直接让工具使用 Gateway 主机的任意文件系统既危险，也无法适配本地、容器或远程执行环境。",
         "Sandbox 提供统一边界。上层工具不必知道底下是本地目录、容器还是远程服务，只通过约定接口执行命令和访问文件。",
         "抽象类 Sandbox 暴露 id 和 execute_command 等能力。execute_command 接收 command、env 与 timeout，而具体 provider 决定命令在哪里运行。thread 可以绑定稳定的 sandbox_id，使多条 Run 继续看到同一工作区；安全策略和资源限制也可以留在 provider 层实现。",
         "需要注意，Sandbox 解决的是“代码在哪里运行、文件写到哪里”，不是“用户看到了什么”。sales-review.md 即使已经存在于 outputs，前端也不会因为扫描磁盘就自动把它当成结果。这里还差最后一道显式交付边界。",
@@ -162,12 +162,12 @@ const chapter: BookChapter = {
     },
     {
       id: "artifact-boundary",
-      title: "Artifact 是交付记录，不是磁盘文件的别名",
+      title: "Artifact 只交付 Agent 明确选中的文件",
       eyebrow: "Artifact",
       snippetId: "artifact-update",
       snippetAfterParagraph: 2,
       paragraphs: [
-        "工具完成报告后，要调用 present_files。这个工具校验路径位于允许的输出目录，再把规范化路径写进 ThreadState.artifacts，并返回一条 ToolMessage。页面根据状态里的 Artifact 渲染下载入口，而不是遍历 Sandbox 寻找所有文件。",
+        "Sandbox 让 Agent 安全地生成了文件，但“文件已经存在”不等于“这个文件应该交给用户”。工具完成报告后，还要调用 present_files。这个工具校验路径位于允许的输出目录，再把规范化路径写进 ThreadState.artifacts，并返回一条 ToolMessage。页面根据状态里的 Artifact 渲染下载入口，而不是遍历 Sandbox 寻找所有文件。",
         "这种设计看起来多一步，却把“工作文件”和“交付结果”分开了。脚本缓存、临时 CSV、抓取的网页都可以留在工作区；只有 Agent 明确选择的 sales-review.md 才进入交付列表。权限检查、路径规范化和 UI 展示也因此有了共同边界。",
         "Command.update 把 normalized_paths 写入 artifacts，并附上一条 ToolMessage。看到磁盘上有文件但页面没有时，不该先怀疑 React：先确认文件位于 outputs，再确认模型是否调用 present_files，最后查看这次状态更新是否进入图。第 02 章会把它放回完整控制流。",
       ],
