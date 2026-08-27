@@ -112,19 +112,25 @@ describe("standalone DeerFlow Book content", () => {
     expect(getChapter("99")).toBeUndefined();
   });
 
-  test("uses one teaching task and a complete reader-first teaching sequence", () => {
+  test("uses a shared example without repeating a generated prose template", () => {
+    const bannedPhrases = [
+      "检查你是否真的懂了",
+      "先给答案",
+      "代码卡不是装饰",
+      "一团雾",
+      "魔法般",
+    ];
+
     for (const chapter of chapters) {
       const copy = chapterCopy(chapter.slug);
       const finalSection = chapter.sections.at(-1);
 
       expect(copy).toContain("sales-notes.pdf");
       expect(copy).toContain("sales-review.md");
-      expect(copy).toContain("状态快照");
-      expect(copy).toContain("失败现场");
-      expect(copy).toContain("如果没有");
-      expect(finalSection?.title).toMatch(/检查理解|检查你是否真的懂了/);
+      expect(finalSection?.title).toBe("本章小结");
       expect(finalSection?.bullets?.length ?? 0).toBeGreaterThanOrEqual(3);
       expect(finalSection?.bullets?.every((question) => question.includes("？"))).toBe(true);
+      for (const phrase of bannedPhrases) expect(copy).not.toContain(phrase);
     }
   });
 
