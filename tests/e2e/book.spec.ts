@@ -29,6 +29,13 @@ test.describe("standalone DeerFlow Book", () => {
     await page.goto("/chapter/02");
     await expect(page.getByRole("heading", { name: "一次任务的全程" })).toBeVisible();
     await expect(page.getByText("从请求进入 Gateway 到最终产出")).toBeVisible();
+
+    const tokenColors = await page
+      .locator(".book-code .shiki span[style]")
+      .evaluateAll((tokens) => [
+        ...new Set(tokens.map((token) => getComputedStyle(token).color)),
+      ]);
+    expect(tokenColors.length).toBeGreaterThanOrEqual(4);
   });
 
   test("pins and copies source while keeping theme preference", async ({ page }) => {
@@ -45,6 +52,7 @@ test.describe("standalone DeerFlow Book", () => {
       .click();
     await expect(page.getByTestId("pinned-code")).toBeVisible();
     await expect(page.getByTestId("pinned-code")).toContainText("thread_runs.py");
+    await expect(page.getByTestId("pinned-code").locator(".shiki span[style]")).not.toHaveCount(0);
 
     await page
       .getByRole("button", { name: /复制.*源码/ })

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { chapters } from "@/content/book/chapters";
-import type { BookChapter } from "@/content/book/types";
+import type { BookChapter, HighlightedSnippetMap } from "@/content/book/types";
 
 import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
@@ -15,7 +15,15 @@ import { SystemMap } from "./system-map";
 type Theme = "dark" | "light";
 type Language = "en" | "zh";
 
-export function BookReader({ chapter, language }: { chapter: BookChapter; language: Language }) {
+export function BookReader({
+  chapter,
+  highlightedSnippets,
+  language,
+}: {
+  chapter: BookChapter;
+  highlightedSnippets: HighlightedSnippetMap;
+  language: Language;
+}) {
   const index = chapters.findIndex((item) => item.slug === chapter.slug);
   const previous = chapters[index - 1];
   const next = chapters[index + 1];
@@ -140,6 +148,7 @@ export function BookReader({ chapter, language }: { chapter: BookChapter; langua
                   ) : null}
                   {snippet ? (
                     <CodeExcerpt
+                      highlightedCode={highlightedSnippets[snippet.id]}
                       isPinned={pinnedSnippetId === snippet.id}
                       onPin={() => togglePinned(snippet.id)}
                       snippet={snippet}
@@ -161,6 +170,7 @@ export function BookReader({ chapter, language }: { chapter: BookChapter; langua
               <div data-testid="pinned-code">
                 <CodeExcerpt
                   compact
+                  highlightedCode={highlightedSnippets[pinnedSnippet.id]}
                   isPinned
                   onPin={() => setPinnedSnippetId(null)}
                   snippet={pinnedSnippet}

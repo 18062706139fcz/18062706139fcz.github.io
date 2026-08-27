@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { BookReader } from "@/components/book/book-reader";
 import { chapters, getChapter } from "@/content/book/chapters";
+import { highlightChapterSnippets } from "@/lib/code-highlighter";
 
 type ChapterPageProps = {
   params: Promise<{ chapter: string }>;
@@ -28,5 +29,8 @@ export default async function EnglishChapterPage({ params }: ChapterPageProps) {
   const { chapter: slug } = await params;
   const chapter = getChapter(slug);
   if (!chapter) notFound();
-  return <BookReader chapter={chapter} language="en" />;
+  const highlightedSnippets = await highlightChapterSnippets(chapter);
+  return (
+    <BookReader chapter={chapter} highlightedSnippets={highlightedSnippets} language="en" />
+  );
 }

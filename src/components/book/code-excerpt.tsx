@@ -7,12 +7,19 @@ import type { BookSnippet } from "@/content/book/types";
 
 type CodeExcerptProps = {
   compact?: boolean;
+  highlightedCode: string;
   isPinned: boolean;
   onPin: () => void;
   snippet: BookSnippet;
 };
 
-export function CodeExcerpt({ compact = false, isPinned, onPin, snippet }: CodeExcerptProps) {
+export function CodeExcerpt({
+  compact = false,
+  highlightedCode,
+  isPinned,
+  onPin,
+  snippet,
+}: CodeExcerptProps) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -73,9 +80,10 @@ export function CodeExcerpt({ compact = false, isPinned, onPin, snippet }: CodeE
           </button>
         </div>
       </figcaption>
-      <pre>
-        <code>{snippet.code}</code>
-      </pre>
+      <div
+        className="book-code-highlight"
+        dangerouslySetInnerHTML={{ __html: highlightedCode }}
+      />
     </figure>
   );
 }
