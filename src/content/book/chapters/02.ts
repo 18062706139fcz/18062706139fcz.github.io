@@ -41,6 +41,20 @@ record = await start_run(body, thread_id, request)
 return StreamingResponse(
     sse_consumer(bridge, record, request, run_mgr),
     media_type="text/event-stream",`,
+      guide: {
+        question: "流式接口创建的是另一套执行，还是观察同一条后台 Run？",
+        focus: [
+          {
+            needle: "record = await start_run(body, thread_id, request)",
+            explanation: "接口先通过统一入口创建 Run，并取得可供后续组件引用的运行记录。",
+          },
+          {
+            needle: "sse_consumer(bridge, record, request, run_mgr)",
+            explanation: "SSE consumer 接收已经创建的 record；它消费事件，而不是执行 Agent 图。",
+          },
+        ],
+        conclusion: "流式路由仍然创建同一类后台 Run，StreamingResponse 只是这条 Run 的观察通道。",
+      },
     },
     {
       id: "02-create-run",
@@ -54,6 +68,20 @@ async def create_run(thread_id: ThreadId, body: RunCreateRequest, request: Reque
     """Create a background run (returns immediately)."""
     record = await start_run(body, thread_id, request)
     return _record_to_response(record)`,
+      guide: {
+        question: "为什么 POST /runs 返回成功，仍不能说明销售报告已经生成？",
+        focus: [
+          {
+            needle: "record = await start_run(body, thread_id, request)",
+            explanation: "路由等待的是 start_run 建立运行记录并安排后台执行，不是等待 Agent 完成。",
+          },
+          {
+            needle: "return _record_to_response(record)",
+            explanation: "返回值由 RunRecord 转换而来，响应内容描述运行身份和管理状态。",
+          },
+        ],
+        conclusion: "这个接口创建并返回 RunRecord；HTTP 200 表示运行已受理，不表示后台 task 已经完成。",
+      },
     },
     {
       id: "02-agent-stream",
@@ -71,6 +99,24 @@ async for chunk in agent.astream(input_payload, config=stream_config, stream_mod
     await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))
     if single_mode == "custom":
         await subagent_events.add(chunk)`,
+      guide: {
+        question: "Worker 怎样把 Agent 图的每个结果交给前端，同时响应取消？",
+        focus: [
+          {
+            needle: "async for chunk in agent.astream(input_payload, config=stream_config, stream_mode=single_mode):",
+            explanation: "Worker 在异步循环中持续取得 Agent 图输出，而不是一次等待最终文本。",
+          },
+          {
+            needle: "if record.abort_event.is_set():",
+            explanation: "每次获得 chunk 后都会检查当前进程内的取消信号，并在命中时退出循环。",
+          },
+          {
+            needle: "await bridge.publish(run_id, sse_event, serialize(chunk, mode=single_mode))",
+            explanation: "序列化后的 chunk 按 run_id 发布到 StreamBridge，供独立 SSE 消费者读取。",
+          },
+        ],
+        conclusion: "Agent 图负责产生 chunk，Worker 负责检查取消并发布事件；SSE 只消费 Bridge 中的结果。",
+      },
     },
     {
       id: "02-event-contract",
@@ -91,6 +137,24 @@ async def put(
     created_at: str | None = None,
 ) -> dict:
     """Write an event, auto-assign seq, return the complete record."""`,
+      guide: {
+        question: "持久事件为什么必须同时记录 thread_id 和 run_id？",
+        focus: [
+          {
+            needle: "thread_id: str,",
+            explanation: "thread_id 把事件放回持续对话范围，支持按线程查询完整历史。",
+          },
+          {
+            needle: "run_id: str,",
+            explanation: "run_id 再把同一线程里的多次执行分开，避免事件混入另一条 Run。",
+          },
+          {
+            needle: '"""Write an event, auto-assign seq, return the complete record."""',
+            explanation: "存储层自动分配 seq 并返回完整记录，调用方不用自行维护持久历史顺序。",
+          },
+        ],
+        conclusion: "RunEventStore 用 thread_id 确定会话范围、用 run_id 确定执行范围，并用 seq 维护查询顺序。",
+      },
     },
   ],
   sections: [

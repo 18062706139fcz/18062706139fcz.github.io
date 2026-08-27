@@ -4,6 +4,18 @@ export type BookSnippet = {
   label: string;
   sourceUrl: string;
   code: string;
+  guide?: BookSourceGuide;
+};
+
+export type BookSourceFocus = {
+  needle: string;
+  explanation: string;
+};
+
+export type BookSourceGuide = {
+  question: string;
+  focus: BookSourceFocus[];
+  conclusion: string;
 };
 
 export type HighlightedSnippetMap = Record<string, string>;

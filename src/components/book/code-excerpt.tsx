@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 
 import type { BookSnippet } from "@/content/book/types";
 
+import { SourceReadingConclusion, SourceReadingGuide } from "./source-reading-guide";
+
 type CodeExcerptProps = {
   compact?: boolean;
   highlightedCode: string;
@@ -46,7 +48,7 @@ export function CodeExcerpt({
     }
   }
 
-  return (
+  const codeCard = (
     <figure className={`book-code${compact ? " is-compact" : ""}`}>
       <figcaption>
         <a aria-label={`查看 ${snippet.label} 源码`} href={snippet.sourceUrl}>
@@ -82,5 +84,15 @@ export function CodeExcerpt({
       </figcaption>
       <div className="book-code-highlight" dangerouslySetInnerHTML={{ __html: highlightedCode }} />
     </figure>
+  );
+
+  if (compact || !snippet.guide) return codeCard;
+
+  return (
+    <div className="book-source-reading">
+      <SourceReadingGuide code={snippet.code} guide={snippet.guide} />
+      {codeCard}
+      <SourceReadingConclusion guide={snippet.guide} />
+    </div>
   );
 }
