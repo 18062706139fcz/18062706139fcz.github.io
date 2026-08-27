@@ -135,6 +135,12 @@ if config.type == "redis":
       id: "three-timelines",
       title: "现场：页面说 running，当前 worker 却找不到 task",
       eyebrow: "现场",
+      visual: {
+        kind: "runtime-facts",
+        title: "同一个 run_id 周围的四份事实",
+        caption:
+          "图状态、管理状态、事件历史与实时流相互关联，却各自回答不同问题；run_id 只负责把它们对应起来。",
+      },
       paragraphs: [
         "销售复盘已运行十分钟。Agent 已读取 sales-notes.pdf，最后一个页面事件说正在搜索，刷新后 Run API 仍返回 running。这个状态可能由仍然存活的 owner worker 持续续租，也可能只是一个刚过期、尚未被 peer 对账的租约。用户最自然的问题是‘它到底还在不在跑’，而系统必须先说清自己查的是哪一份事实。",
         "先给答案：Checkpoint 保存图状态；RunRecord 保存管理状态与 owner_worker_id、lease_expires_at；RunEventStore 保存可查询的消息和 trace 事件；StreamBridge 服务正在连接或重连的 SSE 消费者。前两者不是事件流，后两者也不是图 checkpoint。四份事实可以核对，但只有明确的租约和对账逻辑能改变管理终态。",

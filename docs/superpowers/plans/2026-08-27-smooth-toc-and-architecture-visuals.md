@@ -13,6 +13,7 @@
 ### Task 1: Lock scrolling and diagram requirements with failing tests
 
 **Files:**
+
 - Modify: `tests/unit/book-content.test.ts`
 - Modify: `tests/e2e/book.spec.ts`
 
@@ -24,6 +25,7 @@
 ### Task 2: Fix the anchor motion boundary
 
 **Files:**
+
 - Modify: `src/app/globals.css`
 
 - [ ] Add normal `scroll-behavior: smooth` at the document root.
@@ -33,6 +35,7 @@
 ### Task 3: Add typed section visuals
 
 **Files:**
+
 - Modify: `src/content/book/types.ts`
 - Create: `src/components/book/section-visual.tsx`
 - Modify: `src/components/book/book-reader.tsx`
@@ -45,6 +48,7 @@
 ### Task 4: Place diagrams and style every relationship
 
 **Files:**
+
 - Modify: `src/content/book/chapters/01.ts`
 - Modify: `src/content/book/chapters/02.ts`
 - Modify: `src/content/book/chapters/03.ts`
@@ -62,6 +66,7 @@
 ### Task 5: Full verification and integration
 
 **Files:**
+
 - Modify only if verification exposes an issue.
 
 - [ ] Run `DEERFLOW_SOURCE_ROOT=/tmp/deerflow-current.RUsn7y pnpm test` and expect every unit/source test to pass.

@@ -1,6 +1,61 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("standalone DeerFlow Book", () => {
+  test("smoothly follows chapter contents while respecting reduced motion", async ({
+    browser,
+    page,
+  }) => {
+    await page.goto("/chapter/04");
+    await expect(page.locator("html")).toHaveAttribute("data-scroll-behavior", "smooth");
+    expect(
+      await page.locator("html").evaluate((node) => getComputedStyle(node).scrollBehavior),
+    ).toBe("smooth");
+
+    await page.getByRole("link", { name: /五组职责/ }).click();
+    await expect(page).toHaveURL(/#five-groups-one-run$/);
+    await expect
+      .poll(() =>
+        page.locator("#five-groups-one-run").evaluate((node) => {
+          const top = Math.round(node.getBoundingClientRect().top);
+          return top >= 70 && top <= 110;
+        }),
+      )
+      .toBe(true);
+
+    const reduced = await browser.newContext({ reducedMotion: "reduce" });
+    const reducedPage = await reduced.newPage();
+    await reducedPage.goto("/chapter/04");
+    expect(
+      await reducedPage.locator("html").evaluate((node) => getComputedStyle(node).scrollBehavior),
+    ).toBe("auto");
+    await reduced.close();
+  });
+
+  test("renders relationship-specific architecture diagrams without mobile overflow", async ({
+    page,
+  }) => {
+    const diagrams = [
+      ["01", "从教学命令到 DeerFlow 运行边界"],
+      ["02", "一条 Run 的创建与事件返回时序"],
+      ["03", "模型与工具怎样形成一轮又一轮"],
+      ["04", "Middleware 怎样包住模型与工具"],
+      ["06", "长期记忆的召回与捕获是两条路"],
+      ["09", "一个线程里的三类文件空间"],
+      ["10", "同一个 run_id 周围的四份事实"],
+    ] as const;
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const [chapter, name] of diagrams) {
+      await page.goto(`/chapter/${chapter}`);
+      await expect(page.getByRole("figure", { name })).toBeVisible();
+      const dimensions = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+    }
+  });
+
   test("follows one teaching command into the real DeerFlow runtime", async ({ page }) => {
     await page.goto("/chapter/01");
 

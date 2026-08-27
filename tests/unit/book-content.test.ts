@@ -25,6 +25,28 @@ function chapterCopy(slug: string) {
 }
 
 describe("standalone DeerFlow Book content", () => {
+  test("places seven relationship-specific diagrams beside the relevant explanation", () => {
+    const expected = {
+      "01": "system",
+      "02": "run-sequence",
+      "03": "agent-loop",
+      "04": "middleware",
+      "06": "memory",
+      "09": "filesystem",
+      "10": "runtime-facts",
+    } as const;
+
+    for (const [slug, kind] of Object.entries(expected)) {
+      const visuals = getChapter(slug)?.sections.flatMap((section) =>
+        section.visual ? [section.visual] : [],
+      );
+      expect(visuals).toHaveLength(1);
+      expect(visuals?.[0]?.kind).toBe(kind);
+      expect(visuals?.[0]?.title.trim()).not.toBe("");
+      expect(visuals?.[0]?.caption.trim()).not.toBe("");
+    }
+  });
+
   test("uses one honest teaching command as the spine of all ten chapters", () => {
     const expectedCommand =
       'deerflow --thread sales-review --mode ultra --file sales-notes.pdf "分析销售下滑并生成 sales-review.md"';

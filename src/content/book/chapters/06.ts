@@ -170,6 +170,12 @@ def from_config(
       id: "recall-path",
       title: "读路径：记忆怎样进入一次新的模型请求",
       eyebrow: "召回",
+      visual: {
+        kind: "memory",
+        title: "长期记忆的召回与捕获是两条路",
+        caption:
+          "运行前 get_context 负责召回，运行后 add 负责捕获；Checkpoint 留在旁边保存当前 Thread 状态，不参与跨线程替代。",
+      },
       paragraphs: [
         "假设用户新开 Thread，只说‘按我的惯用格式再做一份销售复盘’。DeerFlow 在 Agent 入口由 DynamicContextMiddleware 获取有效 user_id 和 agent_name，调用 _get_memory_context，后者再通过当前 MemoryManager 取回适合注入的文本。",
         "源码把 injection_enabled 当成独立开关。memory.enabled 解决后端是否工作，injection_enabled 解决召回内容是否进入模型；关闭注入可以继续保留存储，却让本轮不自动携带记忆。调试时两个开关必须分别看。",

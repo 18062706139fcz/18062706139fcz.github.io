@@ -118,6 +118,12 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
       id: "provider-boundary",
       title: "现场：文件写成功，为什么右侧文件栏还是空的",
       eyebrow: "现场",
+      visual: {
+        kind: "filesystem",
+        title: "一个线程里的三类文件空间",
+        caption:
+          "uploads 是输入，workspace 是中间现场，outputs 才允许交付；present_files 负责把文件事实升级为 Artifact 事实。",
+      },
       paragraphs: [
         "sales-notes.pdf 从 uploads 被读取，Agent 在 workspace 留下调查笔记，最后 write_file 成功写入 /mnt/user-data/outputs/sales-review.md。此时磁盘上已经有报告，但 ThreadState.artifacts 仍可能是空数组，所以前端没有稳定路径知道哪一个文件是最终交付物。",
         "先给答案：Sandbox 解决“动作在哪里执行、路径能否访问”，Artifact 解决“哪些输出明确交给用户”。文件存在是执行事实，present_files 的 Command 更新 artifacts 是交付事实。两步不能合并，否则所有缓存、日志和中间文件都会意外出现在用户界面。",

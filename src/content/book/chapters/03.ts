@@ -109,6 +109,12 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
       id: "model-is-a-policy",
       title: "模型第一次返回的可能不是文字，而是工具调用",
       eyebrow: "循环",
+      visual: {
+        kind: "agent-loop",
+        title: "模型与工具怎样形成一轮又一轮",
+        caption:
+          "模型先提出 tool call，工具结果成为 ToolMessage 并写回状态；只有不再请求工具时，循环才走向最终回答。",
+      },
       paragraphs: [
         "模型看到用户目标和工具 schema 后，可能返回 AIMessage：文本只说“我先读取资料”，同时带有 read_file 的 tool call，参数指向 sales-notes.pdf。此时报告尚未生成；图根据 tool call 转入工具节点，真正读取文件。",
         "工具把内容或错误包装成匹配 tool_call_id 的 ToolMessage，再追加到 messages。下一次模型调用会同时看到 HumanMessage、发起调用的 AIMessage 和新 ToolMessage。这时模型才有证据决定搜索哪些公开资料，或先向用户澄清文件问题。",

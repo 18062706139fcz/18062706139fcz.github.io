@@ -12,6 +12,7 @@ import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
 import { CodeExcerpt } from "./code-excerpt";
 import { CommandTrace } from "./command-trace";
+import { SectionVisual } from "./section-visual";
 import { SystemMap } from "./system-map";
 
 type Theme = "dark" | "light";
@@ -142,6 +143,7 @@ export function BookReader({
                   {leadParagraphs.map((paragraph, paragraphIndex) => (
                     <p key={`${section.id}-lead-${paragraphIndex}`}>{paragraph}</p>
                   ))}
+                  {section.visual ? <SectionVisual visual={section.visual} /> : null}
                   {snippet ? (
                     <CodeExcerpt
                       highlightedCode={highlightedSnippets[snippet.id]}

@@ -97,6 +97,11 @@ async def put(
       id: "browser-submit",
       title: "现场：浏览器提交的不是一句裸文本",
       eyebrow: "现场",
+      visual: {
+        kind: "run-sequence",
+        title: "一条 Run 的创建与事件返回时序",
+        caption: "先登记 run_id，再启动 worker；SSE 只负责观察同一条 Run，不拥有也不替代执行协程。",
+      },
       paragraphs: [
         "上一章的 sales-notes.pdf 已经成为线程附件。用户点击发送，请求生成 /mnt/user-data/outputs/sales-review.md。前端通过 useStream 管理线程流，再调用 thread.submit；提交内容除了 HumanMessage，还带有 config、context、streamSubgraphs 和 streamResumable 等运行选项。它们决定服务端怎样执行和怎样把过程送回来。",
         "HumanMessage 可以理解成图输入里的用户消息，而不是 HTTP body 的全部。context 里会携带 mode、thinking_enabled、subagent_enabled 等运行选择；config 里包括 recursion_limit 等图配置；thread_id 把这次输入接到已有线程。前端随后消费流式事件，并不自己执行 Agent 循环。",

@@ -113,6 +113,12 @@ class RunContext:
       id: "the-scene",
       title: "现场：先把整个系统压成一条命令",
       eyebrow: "现场",
+      visual: {
+        kind: "system",
+        title: "从教学命令到 DeerFlow 运行边界",
+        caption:
+          "入口先创建可管理的 Run，Agent runtime 再让模型、Middleware 与工具协作；执行文件和持久状态位于不同边界。",
+      },
       paragraphs: [
         '为了先获得一张完整地图，我们把贯穿全书的任务写成：deerflow --thread sales-review --mode ultra --file sales-notes.pdf "分析销售下滑并生成 sales-review.md"。读它不需要懂 Agent：在 sales-review 这项工作里，用 ultra 模式，带上 sales-notes.pdf，完成引号里的目标。',
         "这是一条教学缩写，不是 DeerFlow 仓库已经发布、可以直接复制执行的 CLI。真实产品里，用户通常在网页输入框选择模式、上传文件并发送消息；嵌入式应用也可以调用 DeerFlowClient。缩写的价值只是把分散在 UI 和请求体里的选择压回同一行，方便我们逐字追踪。",

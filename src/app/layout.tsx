@@ -23,7 +23,7 @@ const themeBootstrap = `
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html className="no-js" lang="zh-CN" suppressHydrationWarning>
+    <html className="no-js" data-scroll-behavior="smooth" lang="zh-CN" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>

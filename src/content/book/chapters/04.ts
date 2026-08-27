@@ -133,6 +133,12 @@ middlewares.append(ClarificationMiddleware())`,
       id: "control-plane-not-plugin-list",
       title: "现场：模型说‘读文件’，动作为什么还没发生",
       eyebrow: "先看现场",
+      visual: {
+        kind: "middleware",
+        title: "Middleware 怎样包住模型与工具",
+        caption:
+          "生命周期 Hook、模型 wrapper 与工具 wrapper 不是一条简单直线；尤其 after_model 会按注册顺序逆序收尾。",
+      },
       paragraphs: [
         "用户要求分析 sales-notes.pdf 并交付 sales-review.md。模型第一次返回一个 read_file 工具调用。此时只是出现了一个结构化意图：工具名、参数和 tool_call_id。它还没有证明路径属于当前线程，也没有证明用户被允许读取，更没有执行任何 I/O。Middleware 就站在这个意图与真实世界之间。",
         "先给结论：Middleware 是 Agent 的控制层。模型负责提出下一步，工具负责执行某种能力，中间件负责在固定时机读状态、补信息、改请求、拒绝动作、包装结果或记录旁路事实。它不等于 Prompt 插件，也不是只在请求前跑一次的过滤器。",

@@ -27,6 +27,19 @@ export type BookDiagram = {
   ];
 };
 
+export type BookSectionVisual = {
+  kind:
+    | "system"
+    | "run-sequence"
+    | "agent-loop"
+    | "middleware"
+    | "memory"
+    | "filesystem"
+    | "runtime-facts";
+  title: string;
+  caption: string;
+};
+
 export type BookSection = {
   id: string;
   title: string;
@@ -35,6 +48,7 @@ export type BookSection = {
   bullets?: string[];
   snippetId?: string;
   note?: string;
+  visual?: BookSectionVisual;
 };
 
 export type BookChapter = {
