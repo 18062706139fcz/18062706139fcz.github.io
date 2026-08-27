@@ -123,6 +123,9 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
         "模型名称回退只处理请求了未知名称的情况。如果系统没有任何模型配置，_resolve_model_name 会直接抛出 ValueError。前者可以使用默认模型继续运行，后者必须修复部署配置。",
         "思考模式也遵循能力声明。请求可以打开 thinking，但模型若不支持，运行时应降级而不是拼接未经验证的私有参数。DeerFlow 把 supports_thinking 等元数据放在模型配置中，让 UI、Agent 与 provider 使用同一事实来源。",
       ],
+      highlights: [
+        "工具把内容或错误包装成匹配 tool_call_id 的 ToolMessage，再追加到 messages。",
+      ],
       snippetId: "03-model-resolution",
     },
     {
@@ -162,6 +165,7 @@ middlewares.append(DynamicContextMiddleware(agent_name=agent_name, app_config=re
         "异常停止包括 provider 错误、安全 finish reason、工具异常和沙箱故障。DeerFlow 尽量把可恢复错误变成模型可见的 ToolMessage，让下一轮修正；无法恢复的错误才终止 Run，并把机器可读状态与人能理解的解释一起送入事件流。",
         "判断一次停止是否正确，不能只看最后一句回复。还要看 Run 状态、最后 checkpoint、是否存在未配对 tool call、Artifact 是否登记，以及终止事件是否送达。Lead Agent 的职责在最后一条 AIMessage 之后仍然继续，直到 Harness 完成结算。",
       ],
+      highlights: ["最普通的停止是模型返回不含工具调用的最终消息。图没有下一条工具边，Run 进入结算。"],
       note: "模型决定我还要不要调用工具；Harness 决定这次运行还能不能继续。两种停止权必须同时存在。",
     },
     {

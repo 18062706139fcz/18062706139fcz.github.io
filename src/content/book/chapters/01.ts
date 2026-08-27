@@ -127,6 +127,9 @@ class RunContext:
         "模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。项目把模型外的这套运行系统称为 Harness。它解决的是任务执行问题，不改变模型本身的能力。",
         "命令中的 --thread 指定持续对话，--mode 选择运行配置，--file 引用输入材料，引号中的文字是用户目标。后续章节会分别说明这些输入如何进入真实源码。",
       ],
+      highlights: [
+        "模型负责选择下一步动作；DeerFlow 负责执行动作、保存状态、限制权限并交付结果。",
+      ],
       snippetId: "01-sdk-factory",
       note: "模型选择动作，Harness 负责执行、记录、约束和交付。",
     },
@@ -152,6 +155,7 @@ class RunContext:
         "RunCreateRequest 表明 Gateway 接收的是运行请求。assistant_id 选择 Agent 配置，input 承载图输入，metadata 保存运行管理信息。请求到达后先创建 Run，模型调用发生在后续 worker 执行阶段。",
         "Artifact 也不是聊天里出现一个路径就自动成立。第 7 章会看到，文件先由工具写入 outputs，再通过 present_files 更新 ThreadState.artifacts，前端才有稳定的预览或下载入口。磁盘文件是执行事实，Artifact 是交付事实；把两者分开，系统才能拒绝把临时文件或上传原件误当成最终结果。",
       ],
+      highlights: ["磁盘文件是执行事实，Artifact 是交付事实"],
       snippetId: "01-run-request",
     },
     {

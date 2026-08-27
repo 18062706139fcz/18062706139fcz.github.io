@@ -45,6 +45,7 @@ export type BookSection = {
   title: string;
   eyebrow?: string;
   paragraphs: string[];
+  highlights?: string[];
   bullets?: string[];
   snippetId?: string;
   note?: string;

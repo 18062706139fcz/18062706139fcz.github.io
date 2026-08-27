@@ -147,6 +147,10 @@ middlewares.append(ClarificationMiddleware())`,
         "DeerFlow 没有固定不变的中间件清单。基础 builder 组装输入清洗、工具结果预算、线程目录、上传和 Sandbox；Lead builder 再根据模型能力、plan mode、Memory mode、MCP 延迟发现、循环限制、token budget 和扩展配置追加组件。",
         "调试时先问两个问题：异常发生在模型之前、工具周围还是最终回答之后？相关组件这次是否真的被条件启用？这比从几十个类名里猜一个更有效。",
       ],
+      highlights: [
+        "列表顺序会改变行为。",
+        "after_model 则按注册顺序的逆序执行。",
+      ],
       snippetId: "04-runtime-layers",
     },
     {
@@ -213,6 +217,7 @@ middlewares.append(ClarificationMiddleware())`,
         "如果有中间件却没有顺序契约，系统仍会产生隐蔽错误：清洗发生得太晚、收据漏掉短路、记忆在压缩后才看见残缺历史、安全终止被普通完成覆盖。可组合只有在输入、输出和顺序都清楚时才成立。",
         "Agent loop 负责选择下一步，Middleware 负责规定这一步执行前后的条件。下一章将单独分析 Middleware 如何构造模型实际收到的 Context。",
       ],
+      highlights: ["Agent loop 负责选择下一步，Middleware 负责规定这一步执行前后的条件。"],
     },
     {
       id: "check-understanding",

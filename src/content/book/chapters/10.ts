@@ -176,6 +176,7 @@ if config.type == "redis":
         "没有新事件时，订阅器会定期得到 heartbeat sentinel；流结束时得到 end sentinel。心跳只证明连接等待逻辑仍在工作，不证明模型节点正在进步。end 只说明该实时流不会再发新事件，RunRecord 是否 success 仍要看终态。",
         "终止标记也属于事件协议。它告诉流式订阅者不会再有新事件；wait 接口则查询 RunRecord 的终态。两条路径通常由同一个 worker 结算，却仍应分别检查，因为连接结束与状态成功不是同一个事实。",
       ],
+      highlights: ["Last-Event-ID 只表示这个 SSE 消费者在当前 Bridge 流里看到哪里。"],
       snippetId: "08-event-store",
     },
     {
@@ -189,6 +190,7 @@ if config.type == "redis":
         "interrupt 与 rollback 也要区分：interrupt 请求停止并保留当前进度，rollback 使用 Run 开始前快照恢复线程状态。取消请求可以跨 worker 持久传递，但真正正在运行的 owner 仍负责协作式停止；peer 只有在租约过期后才能安全 fencing 旧 owner。",
         "无论 success、error 还是取消，worker 的 finally 路径都还要 flush journal、同步 Run 状态和线程摘要、发布 end，并按策略延迟清理实时流。模型最后一条 AIMessage 已出现，只代表图接近结束；这些结算动作失败时，用户可能看见正文却仍查到不一致终态，所以排障必须把 finally 也算进 Run。",
       ],
+      highlights: ["这里的 takeover 是接管‘结算权’，不是从 checkpoint 重新启动 Agent。"],
       snippetId: "08-run-record",
     },
     {

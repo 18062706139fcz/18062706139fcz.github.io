@@ -198,6 +198,7 @@ def from_config(
         "MemoryMiddleware 发生在 Agent 结束后，所以最终回答已生成不代表写入成功。若配置 write: log_and_drop，OpenViking 写失败只记日志，不会把已经完成的 sales-review.md 改成 Run 失败。用户得到报告，但下一条 Thread 可能召回不到本轮新事实。",
         "回答成功和记忆写入成功是两个状态。需要强保证时，应增加可观察的写入状态、重试和 durable outbox。当前 OpenViking 集成不承诺至少一次投递，属于 best-effort 自动记忆。",
       ],
+      highlights: ["回答成功和记忆写入成功是两个状态。"],
       snippetId: "06-capture",
     },
     {
@@ -225,6 +226,7 @@ def from_config(
         "OpenViking 自动后端不实现 DeerMem 的 fact CRUD、import/export 或 Settings 记忆文档视图。后端抽象只保证核心 add/get_context 契约，不保证可选管理功能一致。",
         "选择标准如下：需要 DeerFlow 自带的结构化事实和管理能力时使用默认 DeerMem；已有 OpenViking 服务并需要 Session 捕获和远程召回时使用自动后端；需要模型显式浏览或操作 OpenViking 资源时使用 OpenViking MCP。",
       ],
+      highlights: ["OpenViking 自动后端当前只接受 memory.mode: middleware。"],
       snippetId: "06-openviking-boundary",
     },
     {

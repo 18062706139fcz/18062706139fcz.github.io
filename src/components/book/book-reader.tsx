@@ -12,6 +12,7 @@ import { BookHeader } from "./book-header";
 import { ChapterToc } from "./chapter-toc";
 import { CodeExcerpt } from "./code-excerpt";
 import { CommandTrace } from "./command-trace";
+import { HighlightedText } from "./highlighted-text";
 import { SectionVisual } from "./section-visual";
 import { SystemMap } from "./system-map";
 
@@ -141,7 +142,9 @@ export function BookReader({
                   {section.eyebrow ? <span className="book-eyebrow">{section.eyebrow}</span> : null}
                   <h2>{section.title}</h2>
                   {leadParagraphs.map((paragraph, paragraphIndex) => (
-                    <p key={`${section.id}-lead-${paragraphIndex}`}>{paragraph}</p>
+                    <p key={`${section.id}-lead-${paragraphIndex}`}>
+                      <HighlightedText highlights={section.highlights} text={paragraph} />
+                    </p>
                   ))}
                   {section.visual ? <SectionVisual visual={section.visual} /> : null}
                   {snippet ? (
@@ -153,7 +156,9 @@ export function BookReader({
                     />
                   ) : null}
                   {followupParagraphs.map((paragraph, paragraphIndex) => (
-                    <p key={`${section.id}-followup-${paragraphIndex}`}>{paragraph}</p>
+                    <p key={`${section.id}-followup-${paragraphIndex}`}>
+                      <HighlightedText highlights={section.highlights} text={paragraph} />
+                    </p>
                   ))}
                   {section.bullets ? (
                     <ul>

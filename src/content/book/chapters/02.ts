@@ -109,6 +109,10 @@ async def put(
         "一次提交涉及四个不同对象。HTTP 请求负责提交数据；RunRecord 保存可查询的运行状态；asyncio task 在当前 worker 中执行代码；SSE 连接按 run_id 把事件发送给客户端。RunRecord 存在并不等于 task 一定仍在运行。",
         "普通 POST /runs 调用 start_run 后立即返回 RunResponse，并不等待销售报告生成。客户端拿到 run_id 后可以查询、等待或取消这条 Run。因此，HTTP 200 只表示运行已创建，不表示任务完成。",
       ],
+      highlights: [
+        "RunRecord 存在并不等于 task 一定仍在运行。",
+        "HTTP 200 只表示运行已创建，不表示任务完成。",
+      ],
       snippetId: "02-create-run",
     },
     {

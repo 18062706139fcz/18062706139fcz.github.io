@@ -121,6 +121,9 @@ state: dict[str, Any] = {
         "task_tool 接收 runtime、description、prompt、subagent_type 和注入的 tool_call_id，返回字符串或携带状态更新的 Command。父 Agent 通过普通工具结果和状态 reducer 接收它；工具内部则创建 SubagentExecutor 并运行独立 Agent 图。",
         "好的委派 prompt 应包含目标、输入、边界和期望输出，而不是只说帮我研究。子 Agent 不自动拥有父 Agent 的全部思考过程；任务写得不自洽，它只能重新探索或返回缺信息。委派质量首先是接口设计问题。",
       ],
+      highlights: [
+        "适合委派的任务需要满足三个条件：输入可以独立说明，需要多轮工具调用，结果可以压缩后返回。",
+      ],
       snippetId: "06-task-tool",
     },
     {
@@ -145,6 +148,9 @@ state: dict[str, Any] = {
         "父线程消息不会整段复制。子 Agent 只收到任务描述、系统边界和可发现能力，从而避免几十轮历史占满窗口，也减少无关用户信息扩散。确实需要的事实应由 Lead Agent 写进 prompt，或放在双方可访问的工作文件中。",
         "SandboxState、ThreadData 与 thread_id 可以从父运行传入。共享这些边界，让子 Agent 能在同一线程空间读取 sales-notes.pdf 或写调查笔记；但共享的是稳定 id、目录范围和状态数据，不是父 Agent 的消息列、模型对象或内部思考。",
         "Skill 可以通过 allowed tools 收窄工具列表。子 Agent 不会获得 task 工具，因此无法继续递归委派。上下文和权限都在 Executor 装配阶段收窄，而不是依赖提示词约束。",
+      ],
+      highlights: [
+        "共享的是稳定 id、目录范围和状态数据，不是父 Agent 的消息列、模型对象或内部思考。",
       ],
       snippetId: "06-initial-state",
     },

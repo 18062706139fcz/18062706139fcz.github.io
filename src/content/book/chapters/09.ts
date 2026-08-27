@@ -133,6 +133,9 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "Sandbox 接口定义 id、execute_command 等最小能力，具体实现由 provider 提供。工具节点调用这些接口并把结果转换为 ToolMessage；模型不需要知道宿主机的绝对路径。",
         "工具层不需要知道当前实现，却必须尊重它的能力声明。某些 provider 支持后台进程、端口映射或异步文件 API，另一些只提供基本命令。统一最小契约，让可选能力显式探测，比假设所有环境等价更可靠。",
       ],
+      highlights: [
+        "Sandbox 规定动作在哪里执行以及可以访问哪些路径；Artifact 表示哪些输出已经明确交给用户。",
+      ],
       snippetId: "07-sandbox-interface",
     },
     {
@@ -187,6 +190,9 @@ export function resolveArtifactURL(absolutePath: string, threadId: string) {
         "环境丢失后是否重建取决于任务。纯生成任务可能创建新 Sandbox 继续；依赖未持久化文件的任务则必须明确失败或从 Artifact 恢复。自动重建不能假装旧工作区仍存在，否则模型会基于不存在的文件继续推理。",
         "多 worker 部署还要额外审查 provider 的共享语义。固定版本的核心接口没有提供跨 worker 的 Sandbox 所有权租约；如果远程实现会从多个进程执行回收，锁、幂等 release 与孤儿清理策略必须由该 provider 或部署层补齐，不能从抽象接口自动推导。",
         "sales-review.md 不可见时依次检查：ThreadData 是否属于正确用户和线程、provider 是否可用、outputs 文件是否存在、present_files 是否更新 artifacts，以及前端 Artifact API 是否能读取。确认具体失败位置后再决定是否重跑。",
+      ],
+      highlights: [
+        "ToolMessage 是给模型继续推理和给聊天展示的执行反馈，可能被摘要；artifacts 是结构化线程状态，由 reducer 合并去重，前端可以稳定读取。",
       ],
       snippetId: "07-frontend-artifacts",
       note: "Sandbox 的目标不是让危险消失，而是把危险动作放进可限制、可观察、可回收的边界。",
