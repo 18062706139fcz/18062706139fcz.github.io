@@ -124,6 +124,9 @@ test.describe("standalone DeerFlow Book", () => {
   });
 
   test("renders editorial key points without looking or behaving like links", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("deerflow-book-theme", "dark");
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/chapter/02");
 

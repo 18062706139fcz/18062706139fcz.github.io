@@ -997,6 +997,19 @@ html[data-book-theme="light"] .book-cover-map {
   margin: 0 0 22px;
 }
 
+.book-key-point {
+  padding: 0 0.04em;
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--book-accent) 36%, transparent) 0 0.22em,
+    transparent 0.22em
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 .book-article > section ul {
   display: grid;
   gap: 8px;
