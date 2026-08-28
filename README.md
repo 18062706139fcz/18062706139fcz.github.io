@@ -1,6 +1,30 @@
 # DeerFlow Book
 
-一本独立于 DeerFlow 主仓库的交互式源码读物。它把一次任务压成一条易读的教学命令，再用 10 章沿真实调用链梳理 Lead Agent、Middleware、Context、Memory、工具与 Skills、子 Agent、Sandbox 和长时运行等核心机制。教学命令不是 DeerFlow 已发布的 CLI。
+沿一项真实任务和固定源码快照，读懂 DeerFlow 的运行主链路。
+
+**在线阅读：** [https://18062706139fcz.github.io/](https://18062706139fcz.github.io/)
+
+这是一个独立于 DeerFlow 主仓库的交互式源码读物，不是官方文档，也不修改或嵌入 DeerFlow 前端。全书使用同一项报告任务，把抽象模块放回实际执行顺序中解释。
+
+## 三章读什么
+
+| 章节                    | 回答的问题                                              | 在线阅读                                                   |
+| ----------------------- | ------------------------------------------------------- | ---------------------------------------------------------- |
+| 00 · 从这里开始         | 教学命令代表什么，这本书应该怎么读                      | [打开导读](https://18062706139fcz.github.io/chapter/00/)   |
+| 01 · DeerFlow 是什么    | 模型之外为什么还需要 Run、状态、Sandbox 与 Artifact     | [打开第一章](https://18062706139fcz.github.io/chapter/01/) |
+| 02 · 一次任务的完整执行 | `thread.submit` 如何一路走到 `present_files` 和最终交付 | [打开第二章](https://18062706139fcz.github.io/chapter/02/) |
+
+第二章沿真实调用链讲解 `start_run`、`run_agent`、`agent.astream`、Middleware、Memory/OpenViking、Sub-agent、Sandbox、Checkpoint、事件流与 Artifact。它们是同一次执行中的不同环节，不是彼此割裂的功能清单。
+
+书中的 `deerflow --thread ...` 是为了串联概念而写的教学命令，不是 DeerFlow 已发布的 CLI。正文会标出它对应的真实 Web 与 API 调用。
+
+## 源码分析基线
+
+本文基于 DeerFlow `main` 在 2026 年 8 月 27 日的提交：
+
+[`a94b2d88973d9b16ca1e562061fbb7e38c957820`](https://github.com/bytedance/deer-flow/commit/a94b2d88973d9b16ca1e562061fbb7e38c957820)
+
+正文分析、代码摘录和源码链接均以该提交为准。后续 `main` 可能变化，文件位置与运行行为也可能随之调整。升级基线时，需要同时校对章节内容、代码摘录和链接。
 
 ## 本地运行
 
@@ -9,7 +33,7 @@ pnpm install
 pnpm dev
 ```
 
-打开 <http://localhost:3000>。英文概要可从封面右上角进入，也可以直接访问 `/en/chapter/01/`。
+打开 <http://localhost:3000>。英文概要可从页面右上角进入，也可以直接访问 `/en/chapter/01/`。
 
 ## 构建与验证
 
@@ -20,26 +44,22 @@ pnpm test:e2e
 pnpm build
 ```
 
-`pnpm build` 会在 `out/` 生成可部署到任意静态托管服务的站点文件。
+`pnpm build` 会在 `out/` 生成可部署到静态托管服务的站点文件。
 
 ## 线上发布
 
-站点发布在 <https://18062706139fcz.github.io/>。推送到 `master` 后，GitHub Actions 会自动构建并更新 GitHub Pages；也可以在仓库的 Actions 页面手动运行发布工作流。
+推送到 `master` 后，GitHub Actions 会自动构建并更新 GitHub Pages；也可以在仓库的 Actions 页面手动运行发布工作流。
 
-## 内容与设计
+## 阅读体验
 
-- 10 个中文完整章节，并提供对应英文概要
-- 同一条教学命令贯穿十章，每章标出本章焦点与真实源码落点
-- Middleware 与 Memory/OpenViking 各自拥有独立重点章节
-- 桌面端目录、正文、固定源码卡片三栏阅读
-- 移动端抽屉目录和内联代码卡片
-- 深色/浅色主题、阅读进度、章节定位、源码复制与固定
-- 所有代码卡片链接回 [DeerFlow 官方仓库](https://github.com/bytedance/deer-flow)
+- 桌面端使用目录、正文、固定源码卡片三栏布局
+- 移动端提供抽屉目录和内联代码卡片
+- 支持深色/浅色主题、阅读进度、平滑章节定位和页面切换
+- 代码使用语法高亮，并可复制、固定或打开对应源码
+- 中文提供完整正文，英文提供章节概要和源码入口
 
 设计说明和实施计划位于 `docs/superpowers/`，视觉预览位于 `docs/previews/`。
 
 ## 项目边界
 
-本项目是独立站点，不修改、嵌入或依赖 DeerFlow 前端工程。书中源码卡片固定到 DeerFlow 修订版 `a94b2d8`，避免 `main` 演进后出现链接内容与摘录不一致；升级修订版时应同步校对章节与卡片。
-
-Memory 章节区分三种能力：DeerMem 是默认长期记忆后端；OpenViking 可以作为 `memory.mode: middleware` 的可选自动记忆后端；OpenViking MCP 则是模型显式调用资源与记忆工具的另一条集成面，启用其中一个不会自动启用另一个。
+本项目只负责解释 DeerFlow 的核心运行模型，不是安装手册、部署手册或完整 API 参考。模型供应商、工具、Memory 后端和 Sandbox provider 仍会随 DeerFlow 演进；遇到实现差异时，以本页标注的源码基线为准。
