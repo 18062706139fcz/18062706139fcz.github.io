@@ -519,7 +519,7 @@ if config.type == "redis":
         redis_url=redis_url,
         queue_maxsize=config.queue_maxsize,
         max_connections=config.max_connections,
-    stream_ttl_seconds=config.stream_ttl_seconds,
+        stream_ttl_seconds=config.stream_ttl_seconds,
     )`,
   },
   {
