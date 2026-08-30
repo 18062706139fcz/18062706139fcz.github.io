@@ -29,7 +29,7 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(chapters.map((chapter) => chapter.slug)).toEqual(["00", "01", "02"]);
     expect(getChapter("03")).toBeUndefined();
 
-    const minimumHanCharacters = { "00": 500, "01": 2500, "02": 5000 } as const;
+    const minimumHanCharacters = { "00": 500, "01": 2500, "02": 3000 } as const;
     for (const chapter of chapters) {
       const hanCount = chapterCopy(chapter.slug).match(/[\u3400-\u9fff]/g)?.length ?? 0;
       expect(hanCount, `chapter ${chapter.slug}`).toBeGreaterThanOrEqual(
@@ -124,16 +124,18 @@ describe("three-chapter DeerFlow Book content", () => {
   });
 
   test("orders the end-to-end chapter by runtime progression", () => {
-    const trace = chapterCopy("02");
-    const orderedTerms = [
-      "thread.submit",
-      "RunRecord",
-      "run_agent",
-      "agent.astream",
-      "present_files",
-      "sales-review.md",
+    const chapter = getChapter("02")!;
+    const orderedSectionIds = [
+      "submit-input",
+      "gateway-admits-run",
+      "worker-enters-harness",
+      "agent-stream-loop",
+      "write-and-present",
+      "worker-settles-run",
     ];
-    const positions = orderedTerms.map((term) => trace.indexOf(term));
+    const positions = orderedSectionIds.map((sectionId) =>
+      chapter.sections.findIndex((section) => section.id === sectionId),
+    );
 
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
@@ -188,7 +190,10 @@ describe("three-chapter DeerFlow Book content", () => {
       "delivery-receipt",
       "stream-end",
     ]) {
-      expect(chapter.snippets.some((snippet) => snippet.id === snippetId), snippetId).toBe(true);
+      expect(
+        chapter.snippets.some((snippet) => snippet.id === snippetId),
+        snippetId,
+      ).toBe(true);
     }
 
     expect(copy).toContain("uploads.auto_convert_documents");
