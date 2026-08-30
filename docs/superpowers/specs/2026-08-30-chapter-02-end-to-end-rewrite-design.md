@@ -11,7 +11,7 @@
 采用“双遍叙事”：
 
 1. 第一遍只走控制流，从浏览器提交一路到 worker 发送结束信号。
-2. 第二遍比较同一条 Run 在管理、图状态、持久事件和实时事件四个平面留下的数据。
+2. 第二遍比较同一条 Run 在管理、图状态、可查询事件和实时事件四个平面留下的数据。
 
 这能解决当前章节的主要结构问题：`agent.astream` 到 `present_files` 之间被 Middleware、Memory、OpenViking、Sub-agent、Sandbox 等七个专题连续打断，读者无法保持当前调用栈。
 
@@ -20,7 +20,7 @@
 全章继续使用 `sales-review` 报告任务，但在开头明确运行前提：
 
 - 用户已经完成 `sales-notes.pdf` 上传。
-- 本例显式假定 `uploads.auto_convert_documents` 已启用，并且转换成功，后续文件工具读取 `/mnt/user-data/uploads/sales-notes.md`。
+- 本例显式假定 `uploads.auto_convert_documents` 已启用、转换成功且不存在同名冲突。真实调用应读取上传响应中的 `markdown_virtual_path`；本例该值为 `/mnt/user-data/uploads/sales-notes.md`。
 - 目标文件为 `/mnt/user-data/outputs/sales-review.md`。
 - Sandbox、搜索、写文件和 `present_files` 是本章教学链路约定经过的路径。
 - Memory、摘要、OpenViking 和 Sub-agent 只作为条件分支说明，不假定它们在每次报告任务中都会触发。
@@ -49,6 +49,7 @@
 
 - `create_or_reject` 建立可查询、可取消的 `RunRecord`。
 - 配置 `RunStore` 时，记录先持久化再注册到本地；未配置时只有进程内记录。因此正文使用“受理记录”，不无条件写成 “durable admission”。
+- 若命中相同的 idempotency key，`create_or_reject` 会复用已有 `RunRecord`；`start_run` 此时直接返回，不再创建新的 worker。
 - `record.task` 绑定后台 worker，`start_run` 随后返回，不等待 Run 完成。
 - SSE 只消费同一条 Run 的 `StreamBridge` 事件，不拥有 Agent 生命周期。
 
@@ -85,7 +86,7 @@ run_agent
 
 本例的证据链为：
 
-1. 第一次需要文件系统的工具调用触发 Sandbox 懒加载。
+1. 第一次需要文件系统的工具调用会按当前 Agent state 执行 Sandbox lazy initialization；provider 可能创建新环境，也可能复用上传阶段已经取得的环境。
 2. `read_file` 读取转换后的 `sales-notes.md`。
 3. 搜索工具补充外部证据，结果作为工具消息回到图状态。
 4. 写文件工具生成 `outputs/sales-review.md`。
@@ -100,24 +101,25 @@ run_agent
 正常结算路径包括：
 
 - 比较 Run 前后的 workspace snapshot，得到本次新增或修改的 output 路径；若快照不可用或比较失败，结果为空，正文不得声称检测必然成功。
-- 配置 `RunEventStore` 时，从 `RunJournal` 取得由 `present_files` 产生的登记记录；未配置时使用空记录。
+- 标准 Gateway 总会安装 `RunEventStore`，并从 `RunJournal` 取得由 `present_files` 产生的登记记录；worker 同时保留 `event_store is None` 的兼容路径。
 - 判断至少一个本次 output 是否被已登记路径覆盖。
 - 先形成 success/error/interrupted 候选状态，并通过 `set_status_if_not_cancelled` 处理取消竞争。
-- 配置 `RunEventStore` 时，flush journal 并幂等持久化 `run.delivery` receipt；若本次产生了 output、候选状态为 success，但 receipt 无法持久化，状态降级为 error。
-- 持久化终态及 completion，更新 thread 状态，执行完成回调，最后 `bridge.publish_end`。
+- 标准 Gateway 中，flush journal 并幂等写入 `run.delivery` receipt；若本次产生了 output、候选状态为 success，但 receipt 无法写入，状态降级为 error。receipt 是否跨重启保留取决于 EventStore backend。
+- 写入 completion progress；成功 Run 随后写 duration checkpoint。
+- 提交 Run 终态和 completion convenience fields，再更新 thread 状态、执行完成回调与 extension task-stop observer、清理 finalizing barrier，最后 `bridge.publish_end`。
 
-因此流程图最后一个阶段命名为“Settlement”，结果为“终态持久化 + END”，不把 `RunStatus.success` 画成无条件、唯一的末端节点。
+因此流程图最后一个阶段命名为“Settlement”，结果为“终态写入 + END”，不把 `RunStatus.success` 画成无条件、唯一的末端节点；这些数据能否跨重启保留取决于各 backend。
 
 ## 第二遍：四种运行数据
 
 使用一张对照表，不再伪装成结算后的时间步骤：
 
-| 数据平面 | 保存内容 | 主要写入时机 | 持久性边界 | 主要用途 |
-| --- | --- | --- | --- | --- |
-| `RunRecord` | run_id、状态、取消、owner、错误、完成信息 | 受理、启动、结算 | 取决于是否配置 `RunStore` | 管理、查询、并发与取消 |
-| Checkpoint | messages、artifacts、todos 等图状态 | 图节点边界 | 取决于 checkpointer backend | 继续执行、回放与恢复图状态 |
-| `RunEventStore` | 消息、工具、进度、错误、delivery 等有序事件 | Run 全生命周期 | memory / DB / JSONL 后端不同 | 历史查询、审计与 receipt |
-| `StreamBridge` | 面向 SSE 的实时事件与 END | worker 产生 chunk 和收尾时 | memory / Redis 的跨进程与保留边界不同 | 实时显示与短期断线续传 |
+| 数据平面        | 保存内容                                    | 主要写入时机               | 持久性边界                                                  | 主要用途                   |
+| --------------- | ------------------------------------------- | -------------------------- | ----------------------------------------------------------- | -------------------------- |
+| `RunRecord`     | run_id、状态、取消、owner、错误、完成信息   | 受理、启动、结算           | 取决于是否配置 `RunStore`                                   | 管理、查询、并发与取消     |
+| Checkpoint      | messages、artifacts、todos 等图状态         | 图节点边界                 | 取决于 checkpointer backend                                 | 继续执行、回放与恢复图状态 |
+| `RunEventStore` | 消息、工具、进度、错误、delivery 等有序事件 | Run 全生命周期             | 标准 Gateway 总会安装；memory / DB / JSONL 的跨重启能力不同 | 历史查询、审计与 receipt   |
+| `StreamBridge`  | 面向 SSE 的实时事件与 END                   | worker 产生 chunk 和收尾时 | memory / Redis 的跨进程与保留边界不同                       | 实时显示与短期断线续传     |
 
 刷新恢复不能被写成四类数据都必然持久。正文必须说明实际恢复能力由所选 backend 决定。
 
@@ -128,7 +130,7 @@ run_agent
 - Middleware 顺序：保留一张短注，只解释“模型提出调用，Middleware 可以改变、拒绝或记录执行”，不声称模型始终拥有最终调用权。
 - Summarization：一句条件说明，只有达到触发条件时才在 `before_model` 压缩早期消息。
 - Memory recall：纠正为 `DynamicContextMiddleware.before_agent` 的注入路径，不写成每次模型调用前都重新召回。
-- Memory capture：一句说明 `after_agent` 在 Agent 结束后安排写入，不阻断交付主链。
+- Memory capture：说明 `after_agent` 不再触发新的模型或工具轮次；异步执行会等待 backend 的 `aadd`，是否只入队、是否增加延迟由 Memory backend 决定。
 - OpenViking：只作为 Memory backend 的配置注释。
 - Sub-agent：合并为“触发条件—隔离输入—结果返回”一张卡；强调它共享选定的运行资源，但不会复制完整主对话，也不会递归获得 `task` 工具。
 
@@ -142,7 +144,7 @@ run_agent
 2. 每节首句先给结论，随后按“输入—动作—输出—失败边界”展开。
 3. 代码摘录紧跟它证明的结论；示例推演明确写成“本例”。
 4. 所有条件落在句内：使用“当……时”“若配置……”“仅在……后”。
-5. 术语固定：`RunRecord` 是运行记录，`ThreadState` 是图状态，`artifacts` 是登记路径，receipt 是 worker 持久化的交付记录。
+5. 术语固定：`RunRecord` 是运行记录，`ThreadState` 是图状态，`artifacts` 是登记路径，receipt 是 worker 写入 EventStore 的交付记录。
 6. 删除大量“主链、挂在、回到、真正、只是、当然、事实”等导航或强调词。
 7. 避免拟人、口号和稻草人式纠偏；直接说明约束、条件和代价。
 8. 图负责顺序与位置，正文负责状态变化、触发条件和失败边界。
@@ -151,7 +153,7 @@ run_agent
 ## 页面与代码改动范围
 
 - `src/content/book/chapters/02.ts`：重写章节元数据、目录、正文和核心调用栈。
-- `src/content/book/chapters/source-excerpts.ts`：补充或替换能证明上传转换、Sandbox 初始化、delivery receipt 和终态持久化的固定摘录。
+- `src/content/book/chapters/source-excerpts.ts`：补充或替换能证明上传转换、Sandbox 初始化、delivery receipt 和终态写入的固定摘录。
 - `src/components/book/section-visual.tsx`：把硬编码的七步流程改为真实的阶段/嵌套关系，修正 Memory 与 Settlement 文案。
 - `tests/unit/book-content.test.ts`：更新内容契约，增加源码事实与条件语句断言。
 - `tests/e2e/book.spec.ts`：更新流程节点数量和终点断言，验证新目录、调用栈与四类数据表。
@@ -166,7 +168,7 @@ run_agent
 - 不再声称 `read_file` 可以直接读取 PDF。
 - 不再无条件声称 Run admission、EventStore、Checkpoint 或 StreamBridge 一定持久化。
 - 不再把 `present_files` 写成文件存在性检查，也不把其成功等同于 Run 成功。
-- 结算覆盖 output detection、delivery verification、receipt persistence、terminal status 与 `publish_end`。
+- 结算覆盖 output detection、delivery verification、receipt write、completion progress、duration checkpoint、terminal status、observer/finalizing cleanup 与 `publish_end`。
 - Memory recall 的 hook 时机和 Sub-agent 的状态边界与固定提交源码一致。
 - 全部源码摘录仍链接到 `a94b2d8` 固定提交。
 - 单元测试、类型检查、E2E、生产构建通过。
