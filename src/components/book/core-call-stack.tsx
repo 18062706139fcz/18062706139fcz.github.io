@@ -8,7 +8,7 @@ export function CoreCallStack({ nodes }: { nodes: BookCoreCallNode[] }) {
     <figure className="book-core-call-stack">
       <figcaption>
         <span>CORE CALL STACK</span>
-        <strong>这九行才是本章主链</strong>
+        <strong>{nodes.length} 层真实调用关系</strong>
         <p>缩进表示调用进入下一层；点击任意一行可回到对应源码。</p>
       </figcaption>
       <ol aria-label="DeerFlow 核心调用栈">

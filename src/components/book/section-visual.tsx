@@ -29,50 +29,48 @@ export function SectionVisual({ visual }: { visual: BookSectionVisual }) {
 function ExecutionFlowVisual() {
   const steps = [
     {
-      stage: "Browser",
+      stage: "Submit",
       call: "thread.submit",
-      result: "input + config + context",
-      branches: ["附件已上传，只传路径与 metadata"],
+      result: "graph input + run options",
+      branches: ["附件已由上传接口处理", "消息只引用文件信息与路径"],
     },
     {
-      stage: "Gateway",
+      stage: "Admission",
       call: "start_run",
-      result: "RunRecord + background task",
-      branches: ["SSE 只订阅这条 Run", "StreamBridge 传递实时事件"],
+      result: "RunRecord + worker",
+      branches: ["受理记录；RunStore 可选持久化", "SSE 订阅同一条 Run"],
     },
     {
-      stage: "Worker",
+      stage: "Harness",
       call: "run_agent",
-      result: "RunnableConfig + RunContext",
-      branches: ["Checkpoint 提供图状态", "RunEventStore 接收持久事件"],
+      result: "runtime context + graph lifecycle",
+      branches: ["等待 finalizing 并取得运行所有权", "安装 Checkpoint 与事件上下文"],
     },
     {
       stage: "Assembly",
       call: "agent_factory",
       result: "model + tools + middleware + state",
-      branches: ["模式决定模型与工具", "Middleware 包住模型和工具调用"],
+      branches: ["工厂内部解析运行配置", "create_agent 连接组件与状态 schema"],
     },
     {
-      stage: "Agent loop",
+      stage: "Execution",
       call: "agent.astream",
-      result: "AIMessage ↔ ToolMessage",
+      result: "model ↔ tools ↔ state",
       branches: [
-        "Memory 在模型调用前召回",
-        "Sub-agent 通过 task 工具委派",
-        "Sandbox 在文件工具首次使用时取得",
+        "Sandbox 按当前状态延迟初始化",
+        "Memory、Sub-agent 与 goal continuation 按条件介入",
+        "文件写入 outputs，再由 present_files 登记",
       ],
     },
     {
-      stage: "Delivery",
-      call: "present_files",
-      result: "ThreadState.artifacts",
-      branches: ["只有 outputs 中明确选中的文件会交付"],
-    },
-    {
       stage: "Settlement",
-      call: "RunStatus.success",
-      result: "终态 + receipt + 可恢复结果",
-      branches: ["Checkpoint 留状态", "RunEventStore 留历史", "页面可重新查询 Artifact"],
+      call: "worker finalization",
+      result: "terminal status + END",
+      branches: [
+        "produced / presented 路径交付校验",
+        "run.delivery 能否保留取决于事件 backend",
+        "完成终态写入后 publish_end",
+      ],
     },
   ] as const;
 
