@@ -139,17 +139,92 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
   });
 
+  test("uses a two-pass Chapter 02 structure", () => {
+    const chapter = getChapter("02")!;
+
+    expect(chapter.sections.map((section) => section.id)).toEqual([
+      "execution-contract",
+      "submit-input",
+      "gateway-admits-run",
+      "sse-observes-run",
+      "worker-enters-harness",
+      "agent-factory-builds-graph",
+      "agent-stream-loop",
+      "read-converted-notes",
+      "research-and-synthesize",
+      "conditional-runtime-mechanisms",
+      "write-and-present",
+      "worker-settles-run",
+      "four-runtime-facts",
+      "refresh-and-debug",
+    ]);
+
+    expect(chapter.coreCallStack?.map((node) => node.call)).toEqual([
+      "thread.submit(...)",
+      "start_run(...)",
+      "create_or_reject(...)",
+      "asyncio.create_task(worker)",
+      "run_agent(...)",
+      "agent_factory(...)",
+      "assemble_lead_agent(...)",
+      "_get_runtime_config(...)",
+      "create_agent(...)",
+      "agent.astream(...)",
+      "present_files(...)",
+      "set_status_if_not_cancelled(...)",
+      "bridge.publish_end(...)",
+    ]);
+  });
+
+  test("states Chapter 02 deployment and delivery conditions", () => {
+    const chapter = getChapter("02")!;
+    const copy = chapterCopy("02");
+
+    for (const snippetId of [
+      "upload-conversion",
+      "read-file-text-only",
+      "goal-continuation",
+      "delivery-verification",
+      "delivery-receipt",
+      "stream-end",
+    ]) {
+      expect(chapter.snippets.some((snippet) => snippet.id === snippetId), snippetId).toBe(true);
+    }
+
+    expect(copy).toContain("uploads.auto_convert_documents");
+    expect(copy).toContain("/mnt/user-data/uploads/sales-notes.md");
+    expect(copy).toContain("markdown_virtual_path");
+    expect(copy).toContain("RunStore");
+    expect(copy).toContain("RunJournal");
+    expect(copy).toContain("run.delivery");
+    expect(copy).toContain("bridge.publish_end");
+    expect(copy).toContain("_prepare_goal_continuation_input");
+    expect(copy).toContain("idempotency");
+    expect(copy).toContain("before_agent");
+
+    expect(copy).not.toContain("read_file 读取 sales-notes.pdf");
+    expect(copy).not.toContain("只有 durable admission");
+    expect(copy).not.toContain("检查文件是否位于允许目录");
+    expect(copy).not.toContain("Memory 在模型调用前取回");
+    expect(copy).not.toContain("主链 01 / 07");
+  });
+
   test("anchors Chapter 02 in the real core source call chain", () => {
     const chapter = getChapter("02")!;
     const expectedCoreSnippets = [
+      "upload-conversion",
       "thread-submit",
-      "stream-endpoint",
       "start-run-worker",
+      "stream-endpoint",
       "run-agent-call",
       "worker-agent-build",
       "agent-stream",
+      "read-file-text-only",
+      "goal-continuation",
       "artifact-update",
-      "run-success",
+      "delivery-verification",
+      "delivery-receipt",
+      "stream-end",
     ];
     const positions = expectedCoreSnippets.map((snippetId) =>
       chapter.sections.findIndex((section) => section.snippetId === snippetId),
@@ -161,17 +236,6 @@ describe("three-chapter DeerFlow Book content", () => {
     const flowChapter = chapter as typeof chapter & {
       coreCallStack?: Array<{ call: string; file: string; sectionId: string }>;
     };
-    expect(flowChapter.coreCallStack?.map((node) => node.call)).toEqual([
-      "thread.submit(...)",
-      "start_run(...)",
-      "create_or_reject(...)",
-      "asyncio.create_task(worker)",
-      "run_agent(...)",
-      "agent_factory(...)",
-      "agent.astream(...)",
-      "present_files(...)",
-      "set_status_if_not_cancelled(..., RunStatus.success)",
-    ]);
     expect(flowChapter.coreCallStack?.every((node) => node.file.includes("/"))).toBe(true);
 
     for (const section of chapter.sections) {
@@ -180,24 +244,6 @@ describe("three-chapter DeerFlow Book content", () => {
       expect(["core", "inside", "branch", "recap"], section.id).toContain(flowSection.flow?.kind);
       expect(flowSection.flow?.call.trim(), section.id).not.toBe("");
     }
-  });
-
-  test("places Memory capture at the real Agent lifecycle boundary", () => {
-    const chapter = getChapter("02")!;
-    const sectionIds = chapter.sections.map((section) => section.id);
-    const capture = sectionIds.indexOf("memory-capture-aside");
-    const sandbox = sectionIds.indexOf("sandbox-acquisition");
-
-    expect(sandbox).toBeGreaterThan(sectionIds.indexOf("model-tool-loop"));
-    expect(sandbox).toBeLessThan(sectionIds.indexOf("middleware-order-aside"));
-    expect(capture).toBeGreaterThan(sectionIds.indexOf("present-artifact"));
-    expect(capture).toBeLessThan(sectionIds.indexOf("settle-run"));
-    expect(chapterCopy("02")).toContain("RunRecord 进入 success");
-    expect(chapterCopy("02")).not.toMatch(/RunRecord.{0,8}(?:变成|进入) completed/);
-
-    const summarization = chapter.sections.find((section) => section.id === "summarization-aside")!;
-    expect(summarization.paragraphs.join("\n")).toContain("memory_flush_hook");
-    expect(summarization.paragraphs.join("\n")).not.toContain("摘要前先保存附件");
   });
 
   test("uses restrained highlights, inline-code terms, and nested detail sections", () => {
