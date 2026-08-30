@@ -35,25 +35,29 @@ function ExecutionFlowVisual() {
       branches: ["附件已由上传接口处理", "消息只引用文件信息与路径"],
     },
     {
-      stage: "Admission",
+      stage: "Admit",
       call: "start_run",
-      result: "RunRecord + worker",
+      result: "RunRecord + 新受理时的 worker",
       branches: ["受理记录；RunStore 可选持久化", "SSE 订阅同一条 Run"],
     },
     {
-      stage: "Harness",
+      stage: "Execute",
       call: "run_agent",
       result: "runtime context + graph lifecycle",
-      branches: ["等待 finalizing 并取得运行所有权", "安装 Checkpoint 与事件上下文"],
+      branches: ["等待 finalizing，确认 pending → running", "安装 RunContext 与事件上下文"],
     },
     {
-      stage: "Assembly",
+      stage: "Assemble",
       call: "agent_factory",
       result: "model + tools + middleware + state",
-      branches: ["工厂内部解析运行配置", "create_agent 连接组件与状态 schema"],
+      branches: [
+        "工厂内部解析运行配置",
+        "create_agent 连接组件与状态 schema",
+        "graph 返回后绑定 checkpointer 与 store",
+      ],
     },
     {
-      stage: "Execution",
+      stage: "Run",
       call: "agent.astream",
       result: "model ↔ tools ↔ state",
       branches: [
@@ -63,7 +67,7 @@ function ExecutionFlowVisual() {
       ],
     },
     {
-      stage: "Settlement",
+      stage: "Settle",
       call: "worker finalization",
       result: "terminal status + END",
       branches: [
@@ -322,8 +326,8 @@ function FilesystemVisual() {
       <div className="book-filesystem-boundary">
         <span>THREAD SANDBOX · /mnt/user-data</span>
         <div className="book-filesystem-folders">
-          <Node detail="sales-notes.pdf · 只作为输入" label="uploads/" />
-          <Arrow label="read_file" />
+          <Node detail="sales-notes.pdf → sales-notes.md" label="uploads/" />
+          <Arrow label="glob → read_file" />
           <Node detail="调查笔记、临时脚本" label="workspace/" />
           <Arrow label="write_file" />
           <Node detail="sales-review.md · 可交付" label="outputs/" tone="accent" />
@@ -331,7 +335,7 @@ function FilesystemVisual() {
       </div>
       <Arrow label="present_files 校验 outputs 边界" />
       <div className="book-visual-pair">
-        <Node detail="absolutePath + metadata" label="ThreadState.artifacts" />
+        <Node detail="规范化的 output 路径字符串" label="ThreadState.artifacts" />
         <Node detail="预览或下载入口" label="Frontend" tone="accent" />
       </div>
     </div>

@@ -98,7 +98,7 @@ test.describe("three-chapter DeerFlow Book", () => {
 
     const stack = page.locator(".book-core-call-stack");
     await expect(stack).toBeVisible();
-    await expect(stack.locator("li")).toHaveCount(13);
+    await expect(stack.locator("li")).toHaveCount(12);
     await expect(stack.locator("li").first()).toContainText("thread.submit");
     await expect(stack.locator("li").last()).toContainText("bridge.publish_end");
     await expect(stack.getByRole("link", { name: /agent\.astream/ })).toHaveAttribute(
@@ -117,7 +117,7 @@ test.describe("three-chapter DeerFlow Book", () => {
   test("embeds plain source evidence between connected prose", async ({ page }) => {
     await page.goto("/chapter/02");
 
-    await expect(page.locator(".book-source-reading")).toHaveCount(13);
+    await expect(page.locator(".book-source-reading")).toHaveCount(14);
     await expect(page.locator(".book-source-guide, .book-source-conclusion")).toHaveCount(0);
 
     const section = page.locator("#gateway-admits-run");
@@ -223,13 +223,28 @@ test.describe("three-chapter DeerFlow Book", () => {
     await page.goto("/chapter/02");
 
     const article = page.locator("#chapter-article");
-    for (const boundary of ["sales-notes.md", "RunStore", "run.delivery", "bridge.publish_end"]) {
+    for (const boundary of [
+      "sales-notes.md",
+      "glob(pattern='**/*.md'",
+      "RunStore",
+      "run.delivery",
+      "bridge.publish_end",
+    ]) {
       await expect(article).toContainText(boundary);
     }
 
     const overview = page.getByRole("figure", {
       name: "一次 DeerFlow 任务的六阶段执行流程",
     });
+    await expect(overview).toContainText("新受理时的 worker");
+    await expect(overview).toContainText("pending → running");
+    await expect(overview).not.toContainText("取得运行所有权");
+
+    const fileMap = page.getByRole("figure", { name: "文件从输入区走到交付列表" });
+    await expect(fileMap).toContainText("sales-notes.pdf → sales-notes.md");
+    await expect(fileMap).toContainText("规范化的 output 路径字符串");
+    await expect(fileMap).not.toContainText("absolutePath + metadata");
+
     for (const falseClaim of [
       "Memory 在模型调用前召回",
       "RunStatus.success",

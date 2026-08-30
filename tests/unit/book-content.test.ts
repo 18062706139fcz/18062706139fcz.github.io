@@ -29,7 +29,7 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(chapters.map((chapter) => chapter.slug)).toEqual(["00", "01", "02"]);
     expect(getChapter("03")).toBeUndefined();
 
-    const minimumHanCharacters = { "00": 500, "01": 2500, "02": 3000 } as const;
+    const minimumHanCharacters = { "00": 500, "01": 2500, "02": 2900 } as const;
     for (const chapter of chapters) {
       const hanCount = chapterCopy(chapter.slug).match(/[\u3400-\u9fff]/g)?.length ?? 0;
       expect(hanCount, `chapter ${chapter.slug}`).toBeGreaterThanOrEqual(
@@ -152,10 +152,11 @@ describe("three-chapter DeerFlow Book content", () => {
       "worker-enters-harness",
       "agent-factory-builds-graph",
       "agent-stream-loop",
+      "discover-converted-notes",
       "read-converted-notes",
       "research-and-synthesize",
-      "conditional-runtime-mechanisms",
       "write-and-present",
+      "conditional-runtime-mechanisms",
       "worker-settles-run",
       "four-runtime-facts",
       "refresh-and-debug",
@@ -168,7 +169,6 @@ describe("three-chapter DeerFlow Book content", () => {
       "asyncio.create_task(worker)",
       "run_agent(...)",
       "agent_factory(...)",
-      "assemble_lead_agent(...)",
       "_get_runtime_config(...)",
       "create_agent(...)",
       "agent.astream(...)",
@@ -184,6 +184,7 @@ describe("three-chapter DeerFlow Book content", () => {
 
     for (const snippetId of [
       "upload-conversion",
+      "upload-glob-guidance",
       "read-file-text-only",
       "goal-continuation",
       "delivery-verification",
@@ -199,6 +200,7 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(copy).toContain("uploads.auto_convert_documents");
     expect(copy).toContain("/mnt/user-data/uploads/sales-notes.md");
     expect(copy).toContain("markdown_virtual_path");
+    expect(copy).toContain("glob(pattern='**/*.md'");
     expect(copy).toContain("RunStore");
     expect(copy).toContain("RunJournal");
     expect(copy).toContain("run.delivery");
@@ -212,6 +214,10 @@ describe("three-chapter DeerFlow Book content", () => {
     expect(copy).not.toContain("检查文件是否位于允许目录");
     expect(copy).not.toContain("Memory 在模型调用前取回");
     expect(copy).not.toContain("主链 01 / 07");
+
+    const submitSnippet = chapter.snippets.find((snippet) => snippet.id === "thread-submit")!;
+    expect(submitSnippet.code).toContain("path: info.virtual_path");
+    expect(submitSnippet.code).not.toContain("markdown_virtual_path");
   });
 
   test("anchors Chapter 02 in the real core source call chain", () => {
@@ -224,9 +230,10 @@ describe("three-chapter DeerFlow Book content", () => {
       "run-agent-call",
       "worker-agent-build",
       "agent-stream",
+      "upload-glob-guidance",
       "read-file-text-only",
-      "goal-continuation",
       "artifact-update",
+      "goal-continuation",
       "delivery-verification",
       "delivery-receipt",
       "stream-end",

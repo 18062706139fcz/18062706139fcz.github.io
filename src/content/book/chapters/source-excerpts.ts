@@ -133,7 +133,16 @@ return Command(
     language: "typescript",
     label: "frontend/core/threads/hooks.ts · thread.submit",
     sourceUrl: `${github}/frontend/src/core/threads/hooks.ts`,
-    code: `await thread.submit(
+    code: `const filesForSubmit: FileInMessage[] = uploadedFileInfo.map(
+  (info) => ({
+    filename: info.filename,
+    size: info.size,
+    path: info.virtual_path,
+    status: "uploaded" as const,
+  }),
+);
+
+await thread.submit(
   {
     messages: buildThreadSubmitMessages({
       text,
@@ -559,6 +568,19 @@ if auto_convert_documents and file_ext in CONVERTIBLE_EXTENSIONS:
         "(e.g. .xlsx, .pdf, or an image). read_file only supports UTF-8 text. Use bash with a "
         "suitable library instead (pandas/openpyxl for spreadsheets), or view_image for images."
     )`,
+  },
+  {
+    id: "upload-glob-guidance",
+    language: "python",
+    label: "uploads_middleware.py · discover converted uploads",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/agents/middlewares/uploads_middleware.py`,
+    code: `lines.append("To work with these files:")
+lines.append("- Read from the file first — use the outline line numbers and \`read_file\` to locate relevant sections.")
+lines.append("- Use \`grep\` to search for keywords when you are not sure which section to look at")
+lines.append("  (e.g. \`grep(pattern='revenue', path='/mnt/user-data/uploads/')\`).")
+lines.append("- Use \`glob\` to find files by name pattern")
+lines.append("  (e.g. \`glob(pattern='**/*.md', path='/mnt/user-data/uploads/')\`).")
+lines.append("- Only fall back to web search if the file content is clearly insufficient to answer the question.")`,
   },
   {
     id: "goal-continuation",

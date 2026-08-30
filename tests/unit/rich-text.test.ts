@@ -41,25 +41,27 @@ describe("chapter rich text", () => {
     expect(html).not.toContain('<code class="book-inline-code">worker</code>');
   });
 
-  it("marks every configuration entity in the OpenViking paragraph consistently", () => {
+  it("marks the conditional memory lifecycle terms consistently", () => {
     const chapter = chapters.find((item) => item.slug === "02")!;
     const text = chapter.sections
-      .flatMap((section) => section.paragraphs)
-      .find((paragraph) => paragraph.includes("manager_class: openviking"))!;
+      .find((section) => section.id === "conditional-runtime-mechanisms")!
+      .paragraphs.filter(
+        (paragraph) => paragraph.includes("Memory") || paragraph.includes("aafter_agent"),
+      )
+      .join("\n");
     const html = renderToStaticMarkup(createElement(RichText, { terms: chapter.proseTerms, text }));
     const expected = [
-      "manager_class",
-      "retrieval.top_k",
-      "score_threshold",
-      "max_injection_chars",
-      "failure_policy.read",
-      "fail_open",
+      "DynamicContextMiddleware.before_agent",
+      "aafter_agent",
+      "manager.aadd",
+      "Memory",
+      "OpenViking",
     ];
 
     for (const entity of expected) {
       expect(html, entity).toContain(`<code class="book-inline-code">${entity}</code>`);
     }
-    expect(html).not.toContain('failure_<code class="book-inline-code">policy.read</code>');
+    expect(html).not.toContain('manager.<code class="book-inline-code">aadd</code>');
     expect(html.replace(/<[^>]+>/g, "")).toBe(text);
   });
 });
