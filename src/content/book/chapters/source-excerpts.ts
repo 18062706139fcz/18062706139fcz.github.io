@@ -519,8 +519,132 @@ if config.type == "redis":
         redis_url=redis_url,
         queue_maxsize=config.queue_maxsize,
         max_connections=config.max_connections,
-        stream_ttl_seconds=config.stream_ttl_seconds,
+    stream_ttl_seconds=config.stream_ttl_seconds,
     )`,
+  },
+  {
+    id: "upload-conversion",
+    language: "python",
+    label: "gateway/routers/uploads.py · optional document conversion",
+    sourceUrl: `${github}/backend/app/gateway/routers/uploads.py`,
+    code: `file_ext = file_path.suffix.lower()
+if auto_convert_documents and file_ext in CONVERTIBLE_EXTENSIONS:
+    # Reserve the companion .md name in this request's seen set
+    # before writing so conversion cannot silently truncate another
+    # uploaded or derived file (same invariant as form-part dedupe).
+    provisional_md_name = Path(safe_filename).with_suffix(".md").name
+    unique_md_name = claim_unique_filename(provisional_md_name, seen_filenames)
+    md_output = file_path.with_name(unique_md_name)
+    md_path = await convert_file_to_markdown(file_path, output_path=md_output)
+    if md_path:
+        written_paths.append(md_path)
+        md_virtual_path = upload_virtual_path(md_path.name)
+
+        if sync_to_sandbox:
+            sandbox_sync_targets.append((md_path, md_virtual_path))
+
+        file_info["markdown_file"] = md_path.name
+        file_info["markdown_path"] = str(sandbox_uploads / md_path.name)
+        file_info["markdown_virtual_path"] = md_virtual_path
+        file_info["markdown_artifact_url"] = upload_artifact_url(thread_id, md_path.name)`,
+  },
+  {
+    id: "read-file-text-only",
+    language: "python",
+    label: "sandbox/tools.py · binary file boundary",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/sandbox/tools.py`,
+    code: `except UnicodeDecodeError:
+    return (
+        f"Error: cannot read '{requested_path}' as text — it appears to be a binary file "
+        "(e.g. .xlsx, .pdf, or an image). read_file only supports UTF-8 text. Use bash with a "
+        "suitable library instead (pandas/openpyxl for spreadsheets), or view_image for images."
+    )`,
+  },
+  {
+    id: "goal-continuation",
+    language: "python",
+    label: "runtime/runs/worker.py · optional goal continuation",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/runtime/runs/worker.py`,
+    code: `await _stream_once(graph_input, initial_runnable_config)
+while not record.abort_event.is_set() and not llm_error_fallback_message and (journal is None or not journal.had_llm_error_fallback):
+    continuation_input = await _prepare_goal_continuation_input(
+        bridge=bridge,
+        accessor=accessor,
+        checkpointer=checkpointer,
+        thread_id=thread_id,
+        run_id=run_id,
+        model_name=record.model_name,
+        app_config=ctx.app_config,
+        evaluator_model_factory=_get_goal_evaluator_model,
+        abort_event=record.abort_event,
+        user_id=resolve_runtime_user_id(runtime),
+        deerflow_trace_id=deerflow_trace_id,
+        task_store=task_store,
+        extensions=extensions,
+    )
+    if continuation_input is None or record.abort_event.is_set():
+        break
+    await _stream_once(continuation_input, _continuation_runnable_config())`,
+  },
+  {
+    id: "delivery-verification",
+    language: "python",
+    label: "runtime/runs/worker.py · match produced and presented outputs",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/runtime/runs/worker.py`,
+    code: `presented_paths = content.get("by_tool", {}).get("present_files", [])
+matched_paths = [produced_path for produced_path in produced_paths if any(_presented_path_covers_output(presented_path, produced_path) for presented_path in presented_paths)]
+satisfied = bool(matched_paths)
+return {
+    **content,
+    "verification": {
+        "source": "outputs_changed",
+        "requirement": "present_files_matches_produced_output",
+    },
+    "produced_paths": produced_paths,
+    "presented_paths": presented_paths,
+    "matched_paths": matched_paths,
+    "stage": "presented" if satisfied else ("mismatched" if presented_paths else "not_started"),
+    "satisfied": satisfied,
+}`,
+  },
+  {
+    id: "delivery-receipt",
+    language: "python",
+    label: "runtime/runs/worker.py · persist the delivery receipt",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/runtime/runs/worker.py`,
+    code: `if delivery_content is None:
+    if produced_output_paths is None:
+        produced_output_paths = await _produced_output_paths(
+            pre_run_workspace_snapshot,
+            thread_id=thread_id,
+            user_id=workspace_changes_user_id,
+            extra_excluded_dir_names=workspace_excluded_dir_names,
+        )
+    delivery_content = _delivery_content_with_outputs(journal.get_delivery_content(), produced_output_paths)
+receipt_persisted = await _persist_delivery_receipt(
+    event_store,
+    thread_id=thread_id,
+    run_id=run_id,
+    content=delivery_content,
+)
+if produced_output_paths and record.status == RunStatus.success and not receipt_persisted:
+    await run_manager.set_status(
+        run_id,
+        RunStatus.error,
+        error=_DELIVERY_RECEIPT_FAILED_ERROR,
+        persist=False,
+    )`,
+  },
+  {
+    id: "stream-end",
+    language: "python",
+    label: "runtime/runs/worker.py · clear finalizing and end the stream",
+    sourceUrl: `${github}/backend/packages/harness/deerflow/runtime/runs/worker.py`,
+    code: `if record.finalizing:
+    await run_manager.set_finalizing(run_id, False)
+
+await bridge.publish_end(run_id)
+asyncio.create_task(bridge.cleanup(run_id, delay=60))`,
   },
 ];
 
