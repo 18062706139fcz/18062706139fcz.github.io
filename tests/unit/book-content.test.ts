@@ -142,7 +142,7 @@ describe("six-chapter DeerFlow Book content", () => {
         "长任务为什么需要一条 Run",
         "ThreadState 把任务进度放在一个地方",
         "三道边界把决定、执行与交付分开",
-        "四个运行信息面各自回答一个问题",
+        "四类运行信息分别回答什么问题",
       ]),
     );
   });
@@ -436,6 +436,35 @@ describe("six-chapter DeerFlow Book content", () => {
       "代码卡不是装饰",
     ]) {
       expect(copy).not.toContain(phrase);
+    }
+  });
+
+  test("uses direct Chinese instead of invented editorial jargon", () => {
+    const copy = chapters.map((chapter) => chapterCopy(chapter.slug)).join("\n");
+
+    for (const phrase of [
+      "字段袋",
+      "一组合并不变量",
+      "策略面",
+      "构造材料",
+      "可检查的因果链",
+      "状态演进",
+      "投影机制",
+      "低权限快照",
+      "最终组合点",
+      "宿主硬不变量",
+      "失败半径",
+      "choke point",
+      "backend boundary",
+      "terminalize",
+      "运行信息面",
+      "程序性上下文",
+      "硬 ordering",
+      "硬顺序",
+      "失败边界",
+      "跨时间承诺",
+    ]) {
+      expect(copy, phrase).not.toContain(phrase);
     }
   });
 

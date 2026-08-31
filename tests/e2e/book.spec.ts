@@ -271,8 +271,8 @@ test.describe("six-chapter DeerFlow Book", () => {
 
     const article = page.locator("#chapter-article");
     await expect(article).toContainText("assemble_lead_agent");
-    await expect(article).toContainText("列表第一项是 wrapper 外层");
-    await expect(article).toContainText("after_model hooks 也按注册逆序运行");
+    await expect(article).toContainText("列表第一项位于 wrapper 最外层");
+    await expect(article).toContainText("after_model hooks 也按注册顺序的反方向运行");
     await expect(article).toContainText("ToolReceiptMiddleware");
     await expect(article).toContainText("assert_ordering");
     await expect(page.locator("#extension-placement-aside")).toHaveClass(/book-section-aside/);
@@ -296,9 +296,9 @@ test.describe("six-chapter DeerFlow Book", () => {
     const article = page.locator("#chapter-article");
     for (const continuity of ["继续执行", "继续对话", "断线重连", "审计解释"])
       await expect(article).toContainText(continuity);
-    await expect(article).toContainText("Memory 不是每次 model call 都重读的热变量");
+    await expect(article).toContainText("Memory 不是每次 model call 都重新读取的变量");
     await expect(article).toContainText(
-      "await 表示 Middleware 等待后端异步接口返回，不等于 Memory 已持久化",
+      "await 只表示 Middleware 等到了后端接口返回，不代表 Memory 已经持久化",
     );
     await expect(article).toContainText(
       "StreamBridge 的职责是实时传输和有限 replay，不是 Checkpoint",

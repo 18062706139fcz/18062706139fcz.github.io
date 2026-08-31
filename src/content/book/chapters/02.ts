@@ -5,8 +5,8 @@ import { selectSourceExcerpts } from "./source-excerpts";
 const chapter: BookChapter = {
   slug: "02",
   title: "一次 Run",
-  subtitle: "提交、所有权、执行与交付结算",
-  dek: "本章只回答一个问题：一次请求怎样成为一条有 ownership、可被观察和取消、又能在 owner fence 内完成交付结算的 Run？主线从已经转换好的上传文件出发，连续走到 terminal 与 END。",
+  subtitle: "一个请求怎样从提交走到结束",
+  dek: "本章沿一次真实请求走完整条链路：Gateway 先创建 Run 并交给一个 worker，worker 再启动 Agent、处理取消和交付，最后写入终态并关闭事件流。ownership、lease 与 fencing 解决的是同一个问题：任何时刻只能由当前 owner 完成收尾。",
   englishTitle: "One Run",
   englishSummary:
     "This chapter follows one request through admission, owner assignment and an optional lease, worker startup, agent execution, delivery verification, fenced terminalization, and the final stream boundary.",
@@ -15,8 +15,9 @@ const chapter: BookChapter = {
     "thread.submit → start_run → create_or_reject → run_agent → agent.astream → settlement attempts → terminal outcome → publish_end",
   ),
   diagram: {
-    title: "一次 Run 的四次状态变化",
-    caption: "箭头表示控制权向前移动；每一步都同时标出输入、动作、输出和失败边界。",
+    title: "一次 Run 要经过四个阶段",
+    caption:
+      "箭头表示控制权怎样向前移动；每一步都说明收到什么、做了什么、产出什么，以及可能在哪里失败。",
     kind: "flow",
     steps: [
       { label: "入口与受理", detail: "请求被规范化，并得到 pending RunRecord" },
@@ -160,7 +161,7 @@ const chapter: BookChapter = {
       depth: 4,
       file: "backend/packages/harness/deerflow/runtime/runs/worker.py",
       call: "set_status_if_not_cancelled(...)",
-      result: "在取消竞争和 owner fence 内尝试提交 terminal",
+      result: "确认取消结果与 owner 身份后，尝试写入 Run 终态",
       sectionId: "receipt-before-terminal",
     },
     {
@@ -190,7 +191,7 @@ const chapter: BookChapter = {
         "动作有明确条件：uploads.auto_convert_documents 的安全默认值为关闭。本例假定它已显式开启，PDF 转换成功，并且转换结果通过 claim_unique_filename 取得不冲突的文件名。",
         "输出是上传响应中的 markdown_virtual_path；本例没有同名冲突，所以它是 /mnt/user-data/uploads/sales-notes.md。源码把 markdown_file、markdown_path 和 markdown_virtual_path 一起写回，而不是让调用方猜测后缀。",
         "后续主线固定为六阶段：入口规范化、历史与 checkpoint 准备、admission、worker preflight 与装配、agent.astream、交付结算。",
-        "失败边界也在这里：开关关闭、转换失败或同名改名时，都不能机械地把 .pdf 替换为 .md。后面的 Run 只能使用实际上传与转换结果；它不会替这一步补造一个并不存在的 Markdown。",
+        "这里可能出现三种情况：转换开关没有开启、转换本身失败，或者同名文件导致输出改名。无论哪一种，后续代码都不能机械地把 .pdf 后缀换成 .md；Run 只能使用上传接口实际返回的路径。",
       ],
       highlights: ["上传接口与 Run 提交是两个动作"],
     },
@@ -205,7 +206,7 @@ const chapter: BookChapter = {
         "输入是用户文字、filesForSubmit 与前端本次选择的运行选项。文件字节此时已经在 thread 的 uploads 区；thread.submit 不会再次上传 sales-notes.pdf，只把附件 metadata 合入用户消息。",
         "动作分成两个参数：第一个对象承载 graph input，也就是 messages；第二个对象承载 threadId、config、context、streamResumable 与 recursion_limit。任务目标和运行方式因此不会混成一段自然语言。",
         "输出是一份可交给 Gateway 的请求。filesForSubmit 使用 info.virtual_path，所以消息仍引用原 PDF；当前 Web 路径没有把转换响应里的 markdown_virtual_path 顺带写进消息，Agent 后面要从 uploads 目录发现 sibling Markdown。",
-        "失败边界是输入契约而不是模型推理：非法字段、错误 thread 或不支持的运行选项应在 Gateway 校验时被拒绝。已经收到请求也只代表“可尝试受理”，还不代表 RunRecord 已建立。",
+        "这一步失败，通常是请求格式有问题，而不是模型推理失败。非法字段、错误 thread 或不支持的运行选项会被 Gateway 拒绝。Gateway 收到请求也只代表它可以尝试受理，此时 RunRecord 还不一定已经建立。",
       ],
     },
     {
@@ -221,7 +222,7 @@ const chapter: BookChapter = {
         "输入是已经通过入口字段校验的 body，以及当前 thread 的 checkpoint 与 RunEventStore 状态。start_run 先用 normalize_input 构造 graph_input；resume 请求则构造 Command，并把客户端选择的 checkpoint 写入本次 config。",
         "动作还包括旧历史迁移：在 goal_thread_lock 内，ensure_checkpoint_history_seeded 检查首个 journaled Run 之前的空事件 feed，并从已有 checkpoint head 植入兼容历史。它准备可查询旧消息，不会执行 Agent，也不会把旧 checkpoint 伪装成本次 Run 的输出。",
         "输出是规范化 graph_input、带 checkpoint selector 的运行 config，以及在需要时已 seed 的历史事件；随后才重新检查 strict thread 是否仍存在，并进入 create_or_reject。",
-        "失败边界是 checkpoint 不属于该 thread、模式不兼容、旧历史读取失败或并发删除。任何一种失败都发生在 admission 之前，因此不会留下一个已经受理却拿不到正确图输入的 worker。",
+        "如果 checkpoint 不属于该 thread、模式不兼容、旧历史读取失败，或者 thread 正好被并发删除，start_run 会在 admission 之前停止。这样不会留下一个已经受理、却拿不到正确图输入的 worker。",
       ],
     },
     {
@@ -233,14 +234,14 @@ const chapter: BookChapter = {
       snippetAfterParagraph: 2,
       paragraphs: [
         "输入是已通过 thread、assistant、model、stream mode、checkpoint 和内部 context 校验的请求。start_run 还会删除客户端无权声明的内部字段，并把要进入 RunRecord 的 config 做 secret redaction；实际执行使用的 live config 仍保留授权信息。",
-        "动作是调用 run_mgr.create_or_reject。Gateway 外层的 goal_thread_lock 只提供本进程的 critical section；本地 critical section ≠ durable thread admission，因为另一个 Gateway worker 看不到这把进程内锁。跨 worker 的互斥必须由 _admit_thread_operation 与共享持久 backend 的原子 thread operation 完成；MemoryRunStore 仍是进程内实现。",
-        "输出分两种。新受理记录继续经过 run_after_metadata，并且在 admission 与 record.task 绑定之间不插入 await；命中相同 idempotency key 时，record.idempotency_reused 为真，start_run 直接返回原 RunRecord，不挂第二个 worker。只有共享持久 RunStore backend 的原子 thread operation 才让这一步同时构成跨 worker 的 durable admission。",
-        "失败边界是 admission 本身：reject 策略遇到活动 operation 返回冲突，校验失败不产生 Run。若 worker task 无法附着，fail_start_if_pending 会把仍为 pending 的记录终止，避免留下一个无人执行的活跃条目。",
+        "接下来调用 run_mgr.create_or_reject。Gateway 外层的 goal_thread_lock 只能管住当前进程；另一个 Gateway worker 看不到这把锁。要在多个 worker 之间保证同一 thread 不被同时执行，必须依靠 _admit_thread_operation 与共享持久 backend 提供的原子操作。MemoryRunStore 仍然只在单个进程内有效。",
+        "结果分两种。新记录受理后会经过 run_after_metadata，而且 admission 与绑定 record.task 之间没有 await，不会在这里被同进程的另一协程抢走。若命中相同 idempotency key，record.idempotency_reused 会标记这次复用，start_run 直接返回原 RunRecord，不再创建第二个 worker。只有共享持久 RunStore 提供原子 thread operation 时，这个保证才能跨 worker 成立。",
+        "若 reject 策略发现已有活动 operation，admission 会返回冲突，不会创建 Run。若 worker task 没能成功绑定，fail_start_if_pending 会终止仍处于 pending 的记录，避免留下一个永远无人执行的 Run。",
       ],
     },
     {
       id: "run-owner-lease",
-      title: "受理把 thread operation 交给一个 owner",
+      title: "受理成功后，只有一个 worker 可以执行",
       eyebrow: "Ownership",
       flow: {
         kind: "core",
@@ -252,10 +253,10 @@ const chapter: BookChapter = {
       paragraphs: [
         "调用输入是 thread_id、assistant_id、operation_kind 与 multitask_strategy；run_id 和时间戳由 _admit_thread_operation 内部生成。它把当前 self._worker_id 写成 owner_worker_id；只有启用 heartbeat 时才计算 lease_expires_at，此时 lease 表示最后一次获 store 确认的 ownership 截止时间。",
         "动作始终先持有本地管理锁。只有配置 RunStore 时才调用 create_thread_operation_atomic，create_kwargs 携带 owner、可选 lease、thread 与 operation_kind；共享数据库实现可用活动 thread 的唯一约束解决跨进程竞争。没有 RunStore 时不调用这个接口，只完成本地 inflight 检查并把 RunRecord 注册进内存。",
-        "输出是 status=pending 的 RunRecord 和一份明确的执行权。只有共享持久 backend 的原子 store 行才是跨 worker admission 的事实；MemoryRunStore 或没有 RunStore 时都只有进程内协调，lease 也可能为 None，所以不能无条件声称所有 backend 都 durable。",
-        "失败边界包括活动 operation 冲突、唯一约束竞争与 store 写入失败。interrupt/rollback 可以按规则取代前序 Run，但普通 reject 不会悄悄并行；幂等冲突复用既有 run_id，也不会把 ownership 复制给第二条执行链。",
+        "成功后得到一条 status=pending 的 RunRecord，以及明确的执行权。只有共享持久 backend 中的原子记录，才能让 admission 在多个 worker 之间成立。使用 MemoryRunStore 或不配置 RunStore 时，系统只能协调当前进程；lease 也可能是 None，因此不能笼统宣称所有部署都支持持久 ownership。",
+        "这一步可能因为已有活动 operation、数据库唯一约束竞争或 store 写入失败而停止。interrupt/rollback 可以按规则取代前一条 Run，普通 reject 则不会悄悄并行。幂等冲突只会复用既有 run_id，不会把 ownership 再复制给第二条执行链。",
       ],
-      highlights: ["本地 critical section ≠ durable thread admission"],
+      highlights: ["goal_thread_lock 只能管住当前进程"],
     },
     {
       id: "sse-observes-run",
@@ -275,7 +276,7 @@ const chapter: BookChapter = {
     },
     {
       id: "worker-enters-harness",
-      title: "worker 把 pending Run 交给 run_agent",
+      title: "worker 进入 run_agent，统一负责执行和收尾",
       eyebrow: "Worker boundary",
       flow: { kind: "core", label: "阶段 04 · worker preflight 与装配", call: "run_agent" },
       snippetId: "run-agent-call",
@@ -283,8 +284,8 @@ const chapter: BookChapter = {
       paragraphs: [
         "输入是 record、graph_input、config、stream_modes，以及包含 checkpointer、store、RunEventStore、thread store 和 extensions 的 RunContext。Gateway 已经完成受理，但 record 仍可能只是 pending。",
         "动作是 run_after_metadata 无论 metadata setup 成功、超时还是被取消，都进入 run_agent 的统一启动屏障。这样 pending cancellation、启动失败与正常执行会从同一条 worker 生命周期收束，而不是各自拼接一套清理逻辑。",
-        "run_agent 的输出不是最终文本，而是对整个 Run 生命周期的托管：安装 journal 和运行上下文、等待前序 finalizing、尝试启动、装配 Agent、消费 graph、结算并发布 END。RunContext 传递基础设施，不等于其中每个 backend 都具备跨重启耐久性。",
-        "失败边界在 Harness 入口处仍然明确：未知 Run、checkpoint 不兼容、前序 finalizing 等待中的取消，都应在构造或运行模型之前被处理，并最终进入共同的 finally。",
+        "run_agent 不只是生成最终文本，它负责整个 Run：安装 journal 和运行上下文、等待前序 finalizing、尝试启动、装配 Agent、消费 graph、完成结算，再发布 END。RunContext 只是把这些依赖传给执行链，并不表示其中每个 backend 都能跨进程重启保存数据。",
+        "未知 Run、checkpoint 不兼容，或者等待前序 finalizing 时收到取消，都会在模型开始运行前被处理，并最终进入同一个 finally 收尾。",
       ],
     },
     {
@@ -297,8 +298,8 @@ const chapter: BookChapter = {
       paragraphs: [
         "输入是 admission 已建立的 run_id。try_start 在 start_lock 与管理锁内重新读取 record；如果 abort_event 已置位，或 status 已经不是 pending，它返回 cancelled，不会借启动动作重新取得 ownership。",
         "动作在配置 store 时先调用 store.start_run，再在本地执行唯一允许的转换：pending → running。try_start 不创建 Run、不分配 owner、不续租 lease，也不把 error 或 interrupted 恢复成 running。",
-        "输出是 RunStartOutcome.started 或 cancelled。只有 started 分支才设置 started=True、通知 task-start observer、把 thread metadata 投影为 running，并继续装配 graph。",
-        "失败边界包括 store.start_run 拒绝和 store 异常：前者把仍 pending 的本地记录标为 interrupted 并设置 abort_event，后者抛 RunStartupError。启动屏障因此保护“受理过但不该再运行”的记录。",
+        "输出只有 RunStartOutcome.started 或 cancelled。只有 started 分支会设置 started=True、通知 task-start observer、把 thread metadata 更新为 running，并继续装配 graph。",
+        "store.start_run 可能拒绝启动，也可能直接报错。前一种情况会把本地 pending 记录标为 interrupted 并设置 abort_event，后一种则抛出 RunStartupError。这个启动检查保证：一条 Run 即使受理过，只要已经不该执行，就不能进入模型循环。",
       ],
     },
     {
@@ -325,13 +326,13 @@ const chapter: BookChapter = {
       visual: {
         kind: "agent-loop",
         title: "graph 内循环与 Run 外控制",
-        caption: "graph 生成 chunk；worker 检查 abort、发布事件，并保留终态控制权。",
+        caption: "graph 生成 chunk；worker 检查 abort、发布事件，并负责决定 Run 最后是什么状态。",
       },
       paragraphs: [
         "输入是 graph_input、stream_config 与一个或多个 LangGraph stream mode。模型看到当前 ThreadState，可能返回文本或 tool call；工具结果再以 ToolMessage 或 Command.update 回到状态。",
-        "动作由 agent.astream 驱动，worker 在循环外检查 abort_event、识别 LLM fallback，并把每个 chunk 序列化到 Bridge。Agent 决定下一步认知动作，worker 保留 Run 的取消、交付和 terminal 控制。",
+        "agent.astream 驱动模型—工具循环；worker 在循环外检查 abort_event、识别 LLM fallback，并把每个 chunk 序列化到 Bridge。Agent 决定下一步调用模型还是工具，worker 则继续掌握 Run 的取消、交付和终态。",
         "输出不是一个 final string，而是 messages、updates、values 或 custom 等连续 chunk。页面看到的是这些增量的传输视图；RunRecord 的 success/error/interrupted 尚未在这里确定。",
-        "失败边界是 graph 结束不代表 Run 成功。graph 可能因正常停机、guard stop、interrupt、模型 fallback 或异常停止；即使循环自然耗尽，worker 仍要检查 output coverage、receipt、取消竞争与 ownership fencing。",
+        "graph 结束不代表 Run 已经成功。它可能正常结束，也可能因为 guard stop、interrupt、模型 fallback 或异常而停止。即使循环自然耗尽，worker 仍要检查 output coverage、receipt、取消竞争与 ownership fencing。",
       ],
     },
     {
@@ -399,7 +400,7 @@ const chapter: BookChapter = {
         "输入是报告字节和目标 /mnt/user-data/outputs/sales-review.md。write_file 先改变 workspace；此刻文件可能已经存在，但 ThreadState 还没有对用户声明它。",
         "动作的下一步是 present_files。它把输入路径规范化到当前 thread 的 outputs 边界，随后返回 Command.update，把 normalized_paths 写入 artifacts，并附上一条 ToolMessage。",
         "输出是一份 delivery declaration：页面可以把 artifacts 渲染为 Artifact。present_files 登记路径，不读取内容，也不检查目标文件是否存在；它更不证明该文件由本次 Run 新增或修改。",
-        "失败边界要沿顺序定位：write_file 失败时没有 bytes；present_files 被拒时没有 declaration；两者都成功仍只完成 graph 内状态，worker 还要用本次 workspace diff 检查声明是否覆盖实际 output。",
+        "排查时要按顺序看：write_file 失败，就没有文件字节；present_files 被拒，就没有交付声明；两者都成功，也只完成了 graph 内的状态更新，worker 还要用本次 workspace diff 检查声明是否覆盖实际 output。",
       ],
     },
     {
@@ -428,12 +429,12 @@ const chapter: BookChapter = {
         "输入是 Run 前的 workspace snapshot、Run 后的 outputs，以及 RunJournal 记录的 present_files 路径。worker 比较前后快照得到 produced_paths；uploads 和配置排除目录不计入本次交付。",
         "动作是 _delivery_content_with_outputs：它读取 by_tool.present_files，把每个 produced_path 与 presented_path 做覆盖匹配，形成 produced_paths、presented_paths、matched_paths 与 satisfied。",
         "输出是一份 delivery_content。至少一个本次变更 output 被声明覆盖时 stage=presented；存在声明却没有覆盖时是 mismatched；没有声明时是 not_started。没有 changed output 的普通聊天不会被强迫制造 Artifact。",
-        "失败边界是有 produced output 却没有匹配 declaration 时，delivery_error 把候选状态设为 error。这里验证的是本次 workspace diff coverage，不是再次调用 present_files，也不是仅凭文件现在存在就放行。",
+        "如果本次确实产生了 output，却找不到对应 declaration，delivery_error 会把候选状态改为 error。这里检查的是本次 workspace diff 与声明是否对应，不会再次调用 present_files，也不会仅凭文件现在存在就直接放行。",
       ],
     },
     {
       id: "receipt-before-terminal",
-      title: "结算写入按顺序尝试，再提交 terminal outcome",
+      title: "结算按固定顺序写入，最后更新 Run 状态",
       eyebrow: "Settlement order",
       flow: {
         kind: "core",
@@ -445,27 +446,27 @@ const chapter: BookChapter = {
       paragraphs: [
         "输入是 graph 路径暂存在 record 上的候选 success、error 或 interrupted，以及刚生成的 delivery_content。标准 Gateway 配置 RunEventStore 时，前面的 status 更新使用 persist=False；若 RunStore 是共享持久实现，其中的 active row 会继续阻挡同 thread 写入。",
         "动作按固定次序发起：先尝试记录 workspace changes、flush RunJournal 和幂等写 run.delivery receipt；随后尝试更新 finalizing progress，成功候选再尝试写 duration checkpoint；这些步骤之后才尝试向 RunStore 提交 terminal status，最后尝试写 completion convenience fields。",
-        "输出是本地已经确定的 terminal outcome，以及各 backend 可能保存下来的 receipt、duration 和状态。bounded receipt retry 耗尽时，若本次确有 produced output 且候选为 success，worker 先把候选降级为 error，但仍继续尝试持久化这个真实终态；duration、terminal 和 completion persistence 失败都只记录日志，不会让后续 END 永久缺席。",
-        "失败边界按竞争来源区分：普通异常和 LLM fallback 走 error；用户 cancel 通过 abort_action 走 interrupt，结果通常是 interrupted，rollback 则恢复 checkpoint 并记录 error；set_status_if_not_cancelled 让 RunStore 中的 cancel 与 completion 做 CAS，已获胜的取消不会被迟到的 success 覆盖。跨 worker 竞争仍要求这套 store 是共享持久实现。",
+        "worker 会先在本地确定最终结果，各个 backend 则可能成功保存 receipt、duration 和状态，也可能分别失败。若 bounded receipt retry 用尽，而本次确实产生了 output，worker 会把 success 候选改为 error，再继续尝试保存这个真实结果。duration、终态或 completion 写入失败会记录日志，但不会阻止后续发布 END。",
+        "不同情况会得到不同结果：普通异常和 LLM fallback 进入 error；用户 cancel 通过 abort_action 进入 interrupt，通常得到 interrupted；rollback 则恢复 checkpoint 并记录 error。set_status_if_not_cancelled 让 RunStore 中的 cancel 与 completion 做 CAS，已经生效的取消不会被迟到的 success 覆盖。要让这套竞争处理跨 worker 成立，RunStore 仍必须是共享持久实现。",
       ],
     },
     {
       id: "terminal-owner-fence",
-      title: "ownership 丢失会封住旧 worker 的 terminal 写入",
+      title: "失去执行权的 worker 不能再写最终状态",
       eyebrow: "Fencing",
       flow: { kind: "core", label: "阶段 06 · terminal fencing", call: "ownership_lost" },
       snippetId: "terminal-owner-fence",
       snippetAfterParagraph: 2,
       paragraphs: [
         "输入是 worker 最后一次确认的 lease_expires_at。heartbeat 只有在 store 成功续租后才推进这个 deadline；续租被拒绝、调用阻塞到过期或另一个 worker 已接管时，RunManager 设置 ownership_lost、abort_event 并取消旧 task。",
-        "动作是 fencing：RunManager.set_status 自身拒绝 ownership_lost 后的本地状态变化，worker 的 finally 也用 not record.ownership_lost 包住 journal、receipt、progress、duration、terminal、checkpoint、thread metadata 与 completion hook 等写入。",
-        "输出不是“旧 worker 写一个 error 解释自己输了”，而是旧 worker 停止 terminal 与结算写入，由取得 ownership 的 peer recovery 负责终态与必要 receipt。摘录中的 terminal persistence 只有在 ownership_lost 为假时才执行。",
-        "失败边界仍承认已经发生的外部副作用：fencing 能阻止迟到的状态与结算写入，不能倒转已经提交的远程工具动作。grace 也只是 peer takeover 的时钟偏差余量，不是旧 owner 的额外执行 lease。",
+        "这就是 fencing：ownership_lost 之后，RunManager.set_status 会拒绝本地状态变化；worker 的 finally 也只在 ownership 仍有效时，才写 journal、receipt、progress、duration、终态、checkpoint、thread metadata 和 completion hook。",
+        "旧 worker 不会再写一个 error 来解释自己为什么失去执行权，而是直接停止结算。接管它的 peer recovery 负责写入终态和必要 receipt。源码中的终态持久化，也只会在 ownership_lost 为假时执行。",
+        "fencing 只能拦住迟到的状态和结算写入，不能撤销已经提交到外部系统的工具副作用。grace 只是为 peer takeover 预留时钟误差，并不是旧 owner 可以继续执行的额外 lease。",
       ],
     },
     {
       id: "settlement-end",
-      title: "terminal outcome 后运行 observer，特殊路径再清 barrier",
+      title: "Run 结束后通知观察者，再解除特殊路径的隔离",
       eyebrow: "Terminal delivery",
       flow: {
         kind: "recap",
@@ -476,7 +477,7 @@ const chapter: BookChapter = {
       snippetAfterParagraph: 2,
       showCoreCallStack: true,
       paragraphs: [
-        "receipt、duration checkpoint 与 terminal persistence 都已按序尝试后，worker 以本地 terminal outcome 继续收尾：正常成功路径同步可用的 title/thread status，调用已配置的 on_run_completed；若存在 task lifecycle，再执行 extension task-stop observer。observer 失败会记录 warning，但仍继续关闭实时生产。",
+        "receipt、duration checkpoint 与终态持久化都按顺序尝试过后，worker 根据本地结果继续收尾：正常成功路径会同步可用的 title/thread status，调用 on_run_completed；若配置了 task lifecycle，还会执行 Extension 的 task-stop observer。observer 失败只记录 warning，不会阻止事件流关闭。",
         "finalizing 不是每条 Run 都持有的通用 observer barrier。取消、回滚、edit-replay 失败等需要隔离最终化的路径才会设置它；仅当 record.finalizing 为真时，worker 才在 observer 后清除 barrier。",
         "最后的 bridge.publish_end 让订阅者看到 END，并安排延迟 cleanup。END 只是流边界；RunStore、RunEventStore、Checkpoint 与 StreamBridge 的保留能力仍取决于各自 backend。",
       ],

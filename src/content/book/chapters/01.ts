@@ -10,7 +10,7 @@ const chapter: BookChapter = {
   slug: "01",
   title: "DeerFlow 是什么",
   subtitle: "从一项报告任务，建立最小系统地图",
-  dek: "DeerFlow 是一套把模型与工具变成可管理 Agent 系统的 Harness。它连接统一 Run 生命周期、图状态、受控副作用与产品交付；本章只定义这些边界，不提前解释实现算法。",
+  dek: "DeerFlow 是一套把模型与工具组织成 Agent 系统的 Harness。它让长任务有独立的 Run，给 Agent 保存图状态，把工具放进受控环境执行，并把选中的结果交付给用户。本章先把这些概念说清楚，不提前钻进实现细节。",
   englishTitle: "What DeerFlow Is",
   englishSummary:
     "DeerFlow places an agent loop inside a gateway-managed runtime with explicit execution, state, side-effect, and delivery boundaries, while keeping the harness independently embeddable.",
@@ -29,7 +29,7 @@ const chapter: BookChapter = {
       { label: "Information & Effects", detail: "记录事实，约束副作用" },
     ],
   },
-  map: ["统一任务入口", "Gateway 与 Harness", "Thread、Run 与状态", "三类边界与四个运行信息面"],
+  map: ["统一任务入口", "Gateway 与 Harness", "Thread、Run 与状态", "三类执行边界与四类运行信息"],
   englishMap: [
     "Unified task entry",
     "Gateway and harness",
@@ -80,7 +80,7 @@ const chapter: BookChapter = {
         "用户上传 sales-notes.pdf，里面是销售团队的访谈记录。他希望系统找出销售额下滑的主要原因，必要时上网核对行业数据，最后生成 sales-review.md。这个要求看起来像一句普通提示词，实际包含了读取附件、规划调查、调用搜索工具、整理证据、写入文件和交付下载地址。",
         "一次模型调用只能接收当时的上下文并返回一次结果。它可以生成像报告的文字，却不能独自承担持续执行、工具副作用、运行查询和文件交付。浏览器一旦刷新，产品还需要回答任务是否受理、执行到哪里、结果应该在哪里出现。",
         "DeerFlow 的答案不是换一个更大的模型，而是在模型外建立运行结构。Web、IM、scheduler 和 durable MCP notification 等入口最终进入统一 Run 生命周期；不同入口可以采用不同协议，却不需要各自维护一套 Agent。",
-        "本章只回答一个问题：DeerFlow 是什么。我们先定义 Agent 与 Harness，再区分 Thread、Run、ThreadState、RunContext 和 Artifact，最后用四个运行信息面收束系统地图。",
+        "本章只回答一个问题：DeerFlow 是什么。我们先定义 Agent 与 Harness，再区分 Thread、Run、ThreadState、RunContext 和 Artifact，最后说明系统分别把哪四类运行信息存在哪里。",
       ],
       highlights: ["DeerFlow 的答案不是换一个更大的模型，而是在模型外建立运行结构。"],
     },
@@ -137,14 +137,14 @@ const chapter: BookChapter = {
     },
     {
       id: "run-context-aside",
-      title: "RunContext 为什么不属于业务状态",
+      title: "RunContext 保存运行依赖，不保存任务进度",
       eyebrow: "RunContext",
       level: 3,
       aside: true,
       snippetId: "run-context",
       snippetAfterParagraph: 1,
       paragraphs: [
-        "ThreadState 保存 Agent 正在处理的事实；worker 还需要 checkpointer、event_store、thread_store 和应用配置。把这些依赖写进图状态，会混淆可演进的业务数据与本次执行使用的基础设施。",
+        "ThreadState 保存 Agent 正在处理的事实；worker 还需要 checkpointer、event_store、thread_store 和应用配置。若把这些依赖也写进图状态，就会把随任务变化的业务数据，与本次执行依赖的服务混在一起。",
         "RunContext 收拢这些运行依赖。它在一条执行开始时确定，不是模型反复改写的图状态；其中的 checkpointer、event_store 与 thread_store 分别给后续组件提供后端入口。",
         "一句话区分即可：ThreadState 回答“任务现在是什么状态”，RunContext 回答“本次 Run 靠哪些服务执行”。更细的生命周期留到后续章节。",
       ],
@@ -164,14 +164,14 @@ const chapter: BookChapter = {
       paragraphs: [
         "DeerFlow 把三类容易混在一起的责任分开。Middleware 规定模型或工具的一步怎样经过策略；Sandbox 规定命令和文件副作用在哪里发生；Artifact 规定哪些输出被 Agent 明确选为交付结果。三者都属于边界，但回答的问题不同。",
         "在本例中，模型决定何时读附件和写报告，工具在 Sandbox 中把 sales-review.md 写入 /mnt/user-data/outputs，随后 present_files 把规范化路径登记到 ThreadState.artifacts。present_files 只登记路径，不保证文件存在；标准 Gateway 还会在 Run 结算时验证交付。",
-        "Sandbox 接口暴露 id 与 execute_command 等能力，让上层工具不必绑定某一种执行环境。execute_command 的具体落点由 provider 决定；这里先保留“受控副作用”这一层定义，初始化、隔离和释放语义放到第 04 章。",
+        "Sandbox 接口暴露 id 与 execute_command 等能力，让上层工具不必绑定某一种执行环境。execute_command 最终在哪里运行由 provider 决定；本章只需要记住，文件和命令不会直接散落在 Gateway 进程里。Sandbox 怎样初始化、隔离和释放，留到第 04 章。",
         "Artifact 不是 outputs 目录的同义词。目录里可以有缓存、临时表和草稿，只有明确登记的路径才进入产品交付状态。这样，工作文件与用户结果不会因为一次目录扫描而混在一起。",
       ],
       highlights: ["DeerFlow 把三类容易混在一起的责任分开。"],
     },
     {
       id: "four-runtime-information-planes",
-      title: "四个运行信息面各自回答一个问题",
+      title: "四类运行信息分别回答什么问题",
       eyebrow: "运行信息",
       paragraphs: [
         "标准 Gateway 路径同时管理四类运行信息：Run 管理记录、Agent 图状态、可查询事件和实时事件传输。它们都与一条 Run 有关，却不是同一份数据的四个名字。",
@@ -191,7 +191,7 @@ const chapter: BookChapter = {
       title: "现在可以给 DeerFlow 下一个不绕的定义",
       eyebrow: "边界",
       paragraphs: [
-        "DeerFlow 不是另一个大模型，也不只是提示词集合。它是一套 Super Agent Harness：Gateway 把不同入口纳入统一 Run 生命周期；Harness 把模型、工具、状态 schema 与 Middleware 装配成 Agent；Sandbox 承接受控副作用；持久层与事件层保存不同种类的运行事实；Artifact 把选中的结果交给产品界面。",
+        "DeerFlow 不是另一个大模型，也不只是提示词集合。它是一套 Super Agent Harness：Gateway 把不同入口纳入统一 Run 生命周期；Harness 把模型、工具、状态 schema 与 Middleware 装配成 Agent；Sandbox 承接文件和命令等外部操作；持久层与事件层保存不同种类的运行事实；Artifact 把选中的结果交给产品界面。",
         "标准 Gateway 路径是本书主线，因为它展示了从请求到交付的完整产品边界。Gateway 管理请求、Run 与外部协议，Harness 装配并执行 Agent；这两层可以协作，也不应被说成同一个组件。",
         "项目介绍可以这样说：DeerFlow 把模型的推理循环放进一套可管理的运行时，让长任务有身份、有状态、有受控工具环境，也有明确的结果交付。这个定义足以进入下一章，不需要先背 provider、事件类型或 Middleware 清单。",
       ],

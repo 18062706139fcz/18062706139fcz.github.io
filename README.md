@@ -1,6 +1,6 @@
 # 读懂 DeerFlow
 
-**DeerFlow Book** 是一份六章源码导读。它沿同一项报告任务，把 DeerFlow 的 Run、Agent 装配、Middleware、能力边界与连续性串成一条可以跟读的主线。
+**DeerFlow Book** 是一份六章源码导读。它始终跟着同一项报告任务，解释 DeerFlow 怎样创建 Run、装配 Agent、安排 Middleware、执行工具，并在中断后继续工作。
 
 [在线阅读](https://18062706139fcz.github.io/) · [DeerFlow 官方仓库](https://github.com/bytedance/deer-flow) · [本书使用的源码提交](https://github.com/bytedance/deer-flow/commit/a94b2d88973d9b16ca1e562061fbb7e38c957820)
 
@@ -26,7 +26,7 @@
 | [02 · 一次 Run](https://18062706139fcz.github.io/chapter/02/)        | 跟完提交、所有权、执行与结算 | graph 结束为何不等于 Run success，交付如何在 owner fence 内结算     |
 | [03 · Agent 装配](https://18062706139fcz.github.io/chapter/03/)      | 读懂 Middleware 策略顺序     | 每次 Run 如何编译工具目录、状态 schema 与不可交换的 wrapper 顺序    |
 | [04 · 能力如何运行](https://18062706139fcz.github.io/chapter/04/)    | 跟踪一项能力的六个状态       | Tool、MCP、Skill、Sandbox、Subagent 与 Artifact 各自改变哪一层      |
-| [05 · 连续性](https://18062706139fcz.github.io/chapter/05/)          | 分开四种跨时间承诺           | Checkpoint、Summary、Memory、StreamBridge 与 RunEventStore 如何协作 |
+| [05 · 连续性](https://18062706139fcz.github.io/chapter/05/)          | 分清四类恢复问题             | Checkpoint、Summary、Memory、StreamBridge 与 RunEventStore 如何协作 |
 
 中文页面提供完整正文；英文页面提供章节概要和对应源码入口。
 
