@@ -79,7 +79,7 @@ export function BookCover() {
       <section className="book-chapter-index" aria-labelledby="chapter-index-title">
         <div className="book-index-heading">
           <p>CONTENTS</p>
-          <h2 id="chapter-index-title">三章，跟完同一项任务</h2>
+          <h2 id="chapter-index-title">六章，跟完同一项任务</h2>
         </div>
         <ol className="book-chapter-list">
           {chapters.map((chapter) => (

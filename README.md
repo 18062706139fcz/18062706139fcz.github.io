@@ -1,6 +1,6 @@
 # 读懂 DeerFlow
 
-**DeerFlow Book** 是一份三章源码导读。它沿同一项报告任务，把 DeerFlow 的 Agent、运行时、工具调用和文件交付串成一条可以跟读的主线。
+**DeerFlow Book** 是一份六章源码导读。它沿同一项报告任务，把 DeerFlow 的 Run、Agent 装配、Middleware、能力边界与连续性串成一条可以跟读的主线。
 
 [在线阅读](https://18062706139fcz.github.io/) · [DeerFlow 官方仓库](https://github.com/bytedance/deer-flow) · [本书使用的源码提交](https://github.com/bytedance/deer-flow/commit/a94b2d88973d9b16ca1e562061fbb7e38c957820)
 
@@ -15,19 +15,22 @@
 - 旁支：Middleware、Memory、Sub-agent、Sandbox、Checkpoint 和事件流回到各自出现的位置解释
 - 交付：`present_files` 把选定文件登记为 Artifact，页面再提供下载入口
 
-读完后，应该能沿源码回答三个问题：任务从哪里进入，谁在什么状态上执行，生成的文件为什么能回到用户界面。
+读完后，应该能沿源码回答四个问题：Run 如何取得所有权并结算，Agent 如何按本次身份装配，能力如何受控执行，以及任务怎样跨时间继续和被解释。
 
 ## 阅读路线
 
-| 章节                                                                    | 目的                   | 读完应该知道                                                            |
-| ----------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------- |
-| [00 · 从这里开始](https://18062706139fcz.github.io/chapter/00/)         | 认识教学任务和阅读方法 | 命令只是路线标记，真实入口仍是 Web 与 API                               |
-| [01 · DeerFlow 是什么](https://18062706139fcz.github.io/chapter/01/)    | 建立最小系统地图       | Agent、Harness、Run、ThreadState、Sandbox 与 Artifact 的边界            |
-| [02 · 一次任务的完整执行](https://18062706139fcz.github.io/chapter/02/) | 沿真实源码跟完一次 Run | `thread.submit → start_run → run_agent → agent.astream → present_files` |
+| 章节                                                                 | 目的                         | 读完应该知道                                                        |
+| -------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- |
+| [00 · 从这里开始](https://18062706139fcz.github.io/chapter/00/)      | 认识教学任务和阅读方法       | 命令只是路线标记，真实入口仍是 Web 与 API                           |
+| [01 · DeerFlow 是什么](https://18062706139fcz.github.io/chapter/01/) | 建立最小系统地图             | Model、Agent、Run、ThreadState、Sandbox 与 Artifact 的边界          |
+| [02 · 一次 Run](https://18062706139fcz.github.io/chapter/02/)        | 跟完提交、所有权、执行与结算 | graph 结束为何不等于 Run success，交付如何在 owner fence 内结算     |
+| [03 · Agent 装配](https://18062706139fcz.github.io/chapter/03/)      | 读懂 Middleware 策略顺序     | 每次 Run 如何编译工具目录、状态 schema 与不可交换的 wrapper 顺序    |
+| [04 · 能力如何运行](https://18062706139fcz.github.io/chapter/04/)    | 跟踪一项能力的六个状态       | Tool、MCP、Skill、Sandbox、Subagent 与 Artifact 各自改变哪一层      |
+| [05 · 连续性](https://18062706139fcz.github.io/chapter/05/)          | 分开四种跨时间承诺           | Checkpoint、Summary、Memory、StreamBridge 与 RunEventStore 如何协作 |
 
 中文页面提供完整正文；英文页面提供章节概要和对应源码入口。
 
-## 一条任务贯穿三章
+## 一条任务贯穿六章
 
 ```text
 deerflow --thread sales-review --mode ultra --file sales-notes.pdf \
@@ -50,14 +53,14 @@ thread.submit
   → start_run
   → RunRecord + worker
   → run_agent
-  → create_deerflow_agent
+  → assemble_lead_agent
   → agent.astream
   → model / tools / middleware
   → present_files
-  → Artifact + RunStatus.success
+  → delivery receipt + terminal attempt
 ```
 
-第二章按照这条链路组织正文。Memory/OpenViking、Sub-agent、Sandbox、Checkpoint 和 StreamBridge 不会被拆成互不相干的介绍，而是挂回它们真正参与执行的位置。
+第 02 章按照这条 Run 链路组织正文；第 03–05 章分别放大装配策略、能力执行和连续性。Middleware、Memory、Subagent、Sandbox、Checkpoint 与 StreamBridge 不会变成互不相干的功能清单，而是回到它们实际改变语义的位置。
 
 ## 源码分析基线
 
@@ -93,7 +96,7 @@ pnpm build
 ## 仓库结构
 
 ```text
-src/content/book/chapters/   三章正文与固定源码摘录
+src/content/book/chapters/   六章正文与固定源码摘录
 src/components/book/        阅读器、目录、图示和代码卡片
 src/app/                    页面路由与全局样式
 tests/e2e/                  关键阅读行为的浏览器测试

@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("three-chapter DeerFlow Book", () => {
+const BOOK_CHAPTERS = [
+  ["00", "从这里开始"],
+  ["01", "DeerFlow 是什么"],
+  ["02", "一次 Run"],
+  ["03", "Agent 装配"],
+  ["04", "能力如何运行"],
+  ["05", "连续性"],
+] as const;
+
+test.describe("six-chapter DeerFlow Book", () => {
   test("states the exact DeerFlow main revision used by the book", async ({ page }) => {
     await page.goto("/chapter/01");
 
@@ -15,48 +24,37 @@ test.describe("three-chapter DeerFlow Book", () => {
     );
   });
 
-  test("presents exactly one reading map, one mental model, and one end-to-end trace", async ({
-    page,
-  }) => {
+  test("presents the six-part runtime learning path", async ({ page }) => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { name: "读懂 DeerFlow" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "三章，跟完同一项任务" })).toBeVisible();
-    await expect(page.locator("[data-book-chapter]")).toHaveCount(3);
-    await expect(page.getByRole("link", { name: /从这里开始/ })).toHaveAttribute(
-      "href",
-      "/chapter/00/",
-    );
-    await expect(page.getByRole("link", { name: /DeerFlow 是什么/ })).toHaveAttribute(
-      "href",
-      "/chapter/01/",
-    );
-    await expect(page.getByRole("link", { name: /一次任务的完整执行/ })).toHaveAttribute(
-      "href",
-      "/chapter/02/",
-    );
+    await expect(page.getByRole("heading", { name: "六章，跟完同一项任务" })).toBeVisible();
+    const chapterCards = page.locator("[data-book-chapter]");
+    await expect(chapterCards).toHaveCount(BOOK_CHAPTERS.length);
+
+    for (const [index, [slug, title]] of BOOK_CHAPTERS.entries()) {
+      const chapterCard = chapterCards.nth(index);
+      await expect(chapterCard.getByText(title, { exact: true })).toBeVisible();
+      await expect(chapterCard.getByRole("link")).toHaveAttribute("href", `/chapter/${slug}/`);
+    }
   });
 
-  test("serves all three chapters with a dynamic chapter count", async ({ page }) => {
-    const chapters = [
-      ["00", "从这里开始"],
-      ["01", "DeerFlow 是什么"],
-      ["02", "一次任务的完整执行"],
-    ] as const;
-
-    for (const [slug, heading] of chapters) {
+  test("serves all six chapters with a dynamic chapter count", async ({ page }) => {
+    for (const [slug, heading] of BOOK_CHAPTERS) {
       await page.goto(`/chapter/${slug}`);
       await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-      await expect(page.getByText(`${slug} / 02`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`${slug} / 05`, { exact: true })).toBeVisible();
       await expect(page.locator("#chapter-article")).toContainText("sales-notes.pdf");
       await expect(page.locator("#chapter-article")).toContainText("sales-review.md");
     }
 
-    const missing = await page.request.get("/chapter/03");
+    const lastChapter = await page.request.get("/chapter/05");
+    expect(lastChapter.status()).toBe(200);
+    const missing = await page.request.get("/chapter/06");
     expect(missing.status()).toBe(404);
   });
 
-  test("walks the end-to-end chapter in runtime order", async ({ page }) => {
+  test("walks the six-stage Run chapter in runtime order", async ({ page }) => {
     await page.goto("/chapter/02");
 
     const article = (await page.locator("#chapter-article > section").allInnerTexts()).join("\n");
@@ -71,26 +69,17 @@ test.describe("three-chapter DeerFlow Book", () => {
     expect(terms.every((term) => article.includes(term))).toBe(true);
     await expect(page.locator(".book-flow-anchor.is-core code")).toHaveText([
       "thread.submit",
-      "stream_run → start_run",
+      "normalize_input → checkpoint seed",
+      "create_or_reject → worker",
+      "_admit_thread_operation",
       "run_agent",
+      "try_start",
       "agent_factory → create_agent",
       "agent.astream",
-      "worker settlement → publish_end",
+      "diff → coverage",
+      "receipt attempt → duration attempt → terminal attempt",
+      "ownership_lost",
     ]);
-
-    for (const concept of [
-      "Middleware",
-      "Memory",
-      "OpenViking",
-      "Sub-agent",
-      "Sandbox",
-      "Artifact",
-      "Checkpoint",
-      "RunEventStore",
-      "StreamBridge",
-    ]) {
-      await expect(page.locator("#chapter-article")).toContainText(concept);
-    }
   });
 
   test("shows the real core call stack and attaches details to it", async ({ page }) => {
@@ -109,16 +98,36 @@ test.describe("three-chapter DeerFlow Book", () => {
       "href",
       "#agent-factory-builds-graph",
     );
+    await expect(stack.getByRole("link", { name: /create_or_reject/ })).toHaveAttribute(
+      "href",
+      "#run-owner-lease",
+    );
+    await expect(stack.getByRole("link", { name: /set_status_if_not_cancelled/ })).toHaveAttribute(
+      "href",
+      "#receipt-before-terminal",
+    );
+    await expect(stack.getByRole("link", { name: /bridge\.publish_end/ })).toHaveAttribute(
+      "href",
+      "#settlement-end",
+    );
 
     await expect(page.locator(".book-flow-anchor.is-core").first()).toContainText("阶段 01");
-    await expect(page.locator(".book-flow-anchor.is-branch").first()).toContainText("传输边界");
+    await expect(page.locator(".book-flow-anchor.is-branch").first()).toContainText("观察支线");
   });
 
   test("embeds plain source evidence between connected prose", async ({ page }) => {
     await page.goto("/chapter/02");
 
-    await expect(page.locator(".book-source-reading")).toHaveCount(14);
     await expect(page.locator(".book-source-guide, .book-source-conclusion")).toHaveCount(0);
+
+    for (const sectionId of ["run-owner-lease", "worker-starts-run", "terminal-owner-fence"]) {
+      const boundarySource = page.locator(`#${sectionId} .book-source-reading`);
+      await expect(boundarySource).toHaveCount(1);
+      await expect(boundarySource.getByRole("link", { name: /源码/ })).toHaveAttribute(
+        "href",
+        /blob\/a94b2d88973d9b16ca1e562061fbb7e38c957820/,
+      );
+    }
 
     const section = page.locator("#gateway-admits-run");
     const source = section.locator(".book-source-reading");
@@ -160,14 +169,14 @@ test.describe("three-chapter DeerFlow Book", () => {
   }) => {
     await page.goto("/chapter/02");
 
-    const link = page.getByRole("link", { name: /条件机制只在触发时介入/ });
+    const link = page.getByRole("link", { name: /一个短岔路：goal mode 可能续跑同一 Run/ });
     await expect(link).toHaveClass(/is-nested/);
     await expect(link).toHaveClass(/is-aside/);
     await link.click();
-    await expect(page).toHaveURL(/#conditional-runtime-mechanisms$/);
+    await expect(page).toHaveURL(/#runtime-crossroads$/);
     await expect
       .poll(() =>
-        page.locator("#conditional-runtime-mechanisms").evaluate((node) => {
+        page.locator("#runtime-crossroads").evaluate((node) => {
           const top = Math.round(node.getBoundingClientRect().top);
           return top >= 70 && top <= 110;
         }),
@@ -177,7 +186,7 @@ test.describe("three-chapter DeerFlow Book", () => {
     await expect(link).toHaveClass(/is-active/);
     const activeColor = await link.evaluate((node) => getComputedStyle(node).color);
     const inactiveAsideColor = await page
-      .getByRole("link", { name: /SSE 传输事件，不执行模型/ })
+      .getByRole("link", { name: /SSE 订阅已经受理的 Run/ })
       .evaluate((node) => getComputedStyle(node).color);
     expect(activeColor).not.toBe(inactiveAsideColor);
   });
@@ -187,11 +196,11 @@ test.describe("three-chapter DeerFlow Book", () => {
     await page.goto("/chapter/02");
 
     const fullFlow = page.getByRole("figure", {
-      name: "一次 DeerFlow 任务的六阶段执行流程",
+      name: "从受理到 END 的一条控制链",
     });
     await expect(fullFlow).toBeVisible();
     await expect(fullFlow.locator(".book-execution-flow > li")).toHaveCount(6);
-    await expect(page.locator("#conditional-runtime-mechanisms")).toHaveClass(/book-section-aside/);
+    await expect(page.locator("#runtime-crossroads")).toHaveClass(/book-section-aside/);
     const dimensions = await page.evaluate(() => ({
       clientWidth: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
@@ -206,7 +215,9 @@ test.describe("three-chapter DeerFlow Book", () => {
     const button = page.getByRole("button", { name: "打开本章目录" });
     await button.click();
     await expect(page.getByRole("dialog", { name: "本章目录" })).toBeFocused();
-    const nested = page.getByRole("link", { name: /条件机制只在触发时介入/ });
+    const nested = page.getByRole("link", {
+      name: /一个短岔路：goal mode 可能续跑同一 Run/,
+    });
     await expect(nested).toBeVisible();
     await expect(nested).toHaveClass(/is-nested/);
     expect(
@@ -234,13 +245,14 @@ test.describe("three-chapter DeerFlow Book", () => {
     }
 
     const overview = page.getByRole("figure", {
-      name: "一次 DeerFlow 任务的六阶段执行流程",
+      name: "从受理到 END 的一条控制链",
     });
-    await expect(overview).toContainText("新受理时的 worker");
-    await expect(overview).toContainText("pending → running");
+    await expect(overview).toContainText("pending RunRecord + one owner");
+    await expect(overview).toContainText("try_start 只确认 pending → running");
+    await expect(overview).toContainText("共享持久 backend 的原子 operation 才跨 worker");
     await expect(overview).not.toContainText("取得运行所有权");
 
-    const fileMap = page.getByRole("figure", { name: "文件从输入区走到交付列表" });
+    const fileMap = page.getByRole("figure", { name: "写入、声明、验证是三个状态" });
     await expect(fileMap).toContainText("sales-notes.pdf → sales-notes.md");
     await expect(fileMap).toContainText("规范化的 output 路径字符串");
     await expect(fileMap).not.toContainText("absolutePath + metadata");
@@ -254,9 +266,49 @@ test.describe("three-chapter DeerFlow Book", () => {
     }
   });
 
+  test("explains middleware as an ordered per-run policy stack", async ({ page }) => {
+    await page.goto("/chapter/03");
+
+    const article = page.locator("#chapter-article");
+    await expect(article).toContainText("assemble_lead_agent");
+    await expect(article).toContainText("列表第一项是 wrapper 外层");
+    await expect(article).toContainText("after_model hooks 也按注册逆序运行");
+    await expect(article).toContainText("ToolReceiptMiddleware");
+    await expect(article).toContainText("assert_ordering");
+    await expect(page.locator("#extension-placement-aside")).toHaveClass(/book-section-aside/);
+  });
+
+  test("traces a capability from catalog to delivery", async ({ page }) => {
+    await page.goto("/chapter/04");
+
+    const article = page.locator("#chapter-article");
+    for (const stage of ["Available", "Authorized", "Visible", "Executed", "Returned", "Delivered"])
+      await expect(article).toContainText(stage);
+    await expect(article).toContainText("enabled Skill 不等于 activated Skill");
+    await expect(article).toContainText("release 不等于销毁 Sandbox");
+    await expect(article).toContainText("checkpointer=False");
+    await expect(article).toContainText("present_files 本身不读取文件确认存在");
+  });
+
+  test("separates execution, conversation, reconnect, and audit continuity", async ({ page }) => {
+    await page.goto("/chapter/05");
+
+    const article = page.locator("#chapter-article");
+    for (const continuity of ["继续执行", "继续对话", "断线重连", "审计解释"])
+      await expect(article).toContainText(continuity);
+    await expect(article).toContainText("Memory 不是每次 model call 都重读的热变量");
+    await expect(article).toContainText(
+      "await 表示 Middleware 等待后端异步接口返回，不等于 Memory 已持久化",
+    );
+    await expect(article).toContainText(
+      "StreamBridge 的职责是实时传输和有限 replay，不是 Checkpoint",
+    );
+    await expect(article).toContainText("MemoryRunStore 只是当前 Gateway 进程内字典");
+  });
+
   test("animates chapter navigation and preserves pager hover feedback", async ({ page }) => {
     await page.goto("/chapter/01");
-    const next = page.getByRole("link", { name: /^下一章 · 02 一次任务的完整执行$/ });
+    const next = page.getByRole("link", { name: /^下一章 · 02 一次 Run$/ });
     await next.scrollIntoViewIfNeeded();
 
     const resting = await next.evaluate((node) => ({
@@ -273,7 +325,7 @@ test.describe("three-chapter DeerFlow Book", () => {
 
     await next.click();
     await expect(page).toHaveURL(/\/chapter\/02\/?$/);
-    await expect(page.getByRole("heading", { name: "一次任务的完整执行" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "一次 Run" })).toBeVisible();
     expect(
       await page
         .locator(".book-reader-grid")
@@ -375,7 +427,7 @@ test.describe("three-chapter DeerFlow Book", () => {
     await context.close();
   });
 
-  test("offers honest English summaries from the three-chapter shell", async ({ page }) => {
+  test("offers honest English summaries from the six-chapter shell", async ({ page }) => {
     await page.goto("/chapter/01");
     await page.getByRole("link", { name: "Switch to English" }).click();
 
@@ -384,8 +436,6 @@ test.describe("three-chapter DeerFlow Book", () => {
     await expect(page.getByRole("heading", { name: "What DeerFlow Is" })).toBeVisible();
     await expect(page.getByText("English summary", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Previous chapter.*Start Here/ })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: /Next chapter.*One Task, End to End/ }),
-    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /Next chapter.*One Run/ })).toBeVisible();
   });
 });

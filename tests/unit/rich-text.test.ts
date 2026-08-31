@@ -41,27 +41,23 @@ describe("chapter rich text", () => {
     expect(html).not.toContain('<code class="book-inline-code">worker</code>');
   });
 
-  it("marks the conditional memory lifecycle terms consistently", () => {
+  it("marks the runtime crossroads terms consistently", () => {
     const chapter = chapters.find((item) => item.slug === "02")!;
     const text = chapter.sections
-      .find((section) => section.id === "conditional-runtime-mechanisms")!
+      .find((section) => section.id === "runtime-crossroads")!
       .paragraphs.filter(
-        (paragraph) => paragraph.includes("Memory") || paragraph.includes("aafter_agent"),
+        (paragraph) => paragraph.includes("abort_event") || paragraph.includes("run_id"),
       )
       .join("\n");
     const html = renderToStaticMarkup(createElement(RichText, { terms: chapter.proseTerms, text }));
-    const expected = [
-      "DynamicContextMiddleware.before_agent",
-      "aafter_agent",
-      "manager.aadd",
-      "Memory",
-      "OpenViking",
-    ];
+    const expected = ["abort_event", "journal.had_llm_error_fallback", "run_id", "before_agent"];
 
     for (const entity of expected) {
       expect(html, entity).toContain(`<code class="book-inline-code">${entity}</code>`);
     }
-    expect(html).not.toContain('manager.<code class="book-inline-code">aadd</code>');
+    expect(html).not.toContain(
+      'journal.<code class="book-inline-code">had_llm_error_fallback</code>',
+    );
     expect(html.replace(/<[^>]+>/g, "")).toBe(text);
   });
 });
